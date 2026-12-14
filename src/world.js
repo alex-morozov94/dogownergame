@@ -5,7 +5,6 @@ import {
   createBuilding,
   createCloud,
   createPagoda,
-  createChineseGate,
   createChineseLantern,
   createChineseWall,
   createCactus,
@@ -49,7 +48,6 @@ export class World {
     this.clouds = [];
     this.lamps = [];
     this.nightLights = [];
-    this.chinaGates = [];
     this.group = new THREE.Group();
     scene.add(this.group);
 
@@ -321,14 +319,6 @@ export class World {
       }
     }
 
-    if (i === 2 || i === 7) {
-      const gate = createChineseGate();
-      gate.position.set(0, 0, -4.5);
-      gate.scale.setScalar(0.9);
-      group.add(gate);
-      this.chinaGates.push({ gate, chunk: group.parent });
-    }
-
     if (i === 3 || i === 8) {
       const sign = createSign(i === 3 ? 'КИТАЙ\nФОНАРИ И ЧАЙ' : 'ПАГОДЫ\nНЕ ЖДУТ!');
       sign.position.set(i === 3 ? 5.65 : -5.65, 0, -4);
@@ -592,9 +582,6 @@ export class World {
     for (const chunk of this.chunks) {
       chunk.position.z += speed * delta;
       if (chunk.position.z > 30) chunk.position.z -= this.chunkLength * this.chunkCount;
-    }
-    for (const { gate, chunk } of this.chinaGates) {
-      gate.visible = chunk.position.z + gate.position.z < -8;
     }
     for (let i = 0; i < this.clouds.length; i += 1) {
       const cloud = this.clouds[i];

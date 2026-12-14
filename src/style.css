@@ -223,9 +223,10 @@ button:focus-visible {
 }
 
 #menu {
-  justify-content: flex-start;
-  padding-left: clamp(28px, 6vw, 100px);
-  background: linear-gradient(90deg, rgba(91, 145, 148, 0.18), transparent 65%);
+  justify-content: center;
+  padding: 24px;
+  background: rgba(38, 53, 66, 0.16);
+  backdrop-filter: blur(3px);
 }
 
 .menu-card,
@@ -667,6 +668,45 @@ h1 span {
   transform: rotate(-10deg);
 }
 
+@media (min-width: 701px) {
+  .menu-card {
+    display: grid;
+    width: min(1200px, 96vw);
+    height: min(810px, 92vh);
+    grid-template-columns: 310px minmax(0, 1fr);
+    align-content: center;
+    column-gap: 30px;
+    padding: 28px;
+  }
+
+  .menu-card > :not(.level-select):not(.chain-legend) {
+    grid-column: 1;
+  }
+
+  .menu-card .level-select {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    bottom: 60px;
+    left: 370px;
+    width: auto;
+    max-height: none;
+    margin: 0;
+  }
+
+  .menu-card .chain-legend {
+    position: absolute;
+    right: 28px;
+    bottom: 23px;
+    left: 370px;
+    margin: 0;
+  }
+
+  .menu-sticker {
+    display: none;
+  }
+}
+
 #pause-screen,
 #gameover-screen {
   background: rgba(38, 53, 66, 0.35);
@@ -968,8 +1008,26 @@ h1 span {
   }
 
   .menu-card {
-    width: min(400px, 100%);
+    display: flex;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 24px);
+    flex-direction: column;
     padding: 24px 24px 21px;
+    overflow-y: auto;
+  }
+
+  .menu-card .level-select {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    flex: none;
+    margin: 0 0 10px;
+  }
+
+  .menu-card .chain-legend {
+    position: static;
   }
 
   .level-select {
@@ -1073,9 +1131,8 @@ h1 span {
 
 @media (max-height: 720px) and (min-width: 701px) {
   .menu-card {
-    padding: 20px 28px;
-    transform: scale(0.9);
-    transform-origin: left center;
+    padding-top: 20px;
+    padding-bottom: 20px;
   }
 
   h1 {

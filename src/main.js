@@ -195,7 +195,7 @@ const collarLight = new THREE.PointLight(0x45e7ff, 3.5, 2.8, 1.5);
 collarLight.position.set(0, 0.82, -0.25);
 glowingCollar.add(collarRing, collarLight);
 corgi.add(glowingCollar);
-const nightGear = [flashlightModel, flashlight, flashlightBeam, glowingCollar];
+const flashlightGear = [flashlightModel, flashlight, flashlightBeam];
 
 const particleGeometry = new THREE.SphereGeometry(0.065, 6, 4);
 const particleMaterials = new Map();
@@ -354,7 +354,8 @@ function selectLevel(level) {
   nightAtmosphere.setVisible(night);
   neonAtmosphere.setVisible(selectedLevel === 'neon');
   rainfall.setVisible(selectedLevel === 'london');
-  for (const object of nightGear) object.visible = night;
+  for (const object of flashlightGear) object.visible = night || selectedLevel === 'neon';
+  glowingCollar.visible = night;
   scene.background.setHex(theme.sky);
   scene.fog.color.setHex(theme.fog);
   scene.fog.near = theme.near;
@@ -366,7 +367,7 @@ function selectLevel(level) {
   sun.intensity = theme.sunPower;
   renderer.toneMappingExposure = night ? 0.9 : 1.08;
   ui.game.dataset.level = selectedLevel;
-  ui.hudBrand.textContent = `СОБАЧНИК${theme.short ? ` / ${theme.short}` : ''}`;
+  ui.hudBrand.textContent = `ВЫГУЛ ПЕСИКА${theme.short ? ` / ${theme.short}` : ''}`;
   ui.menuEyebrow.textContent = theme.eyebrow;
   ui.menuStory.textContent = theme.story;
   ui.menuSticker.textContent = theme.sticker;
@@ -655,7 +656,7 @@ function crash(kind) {
   refreshLevelChain();
 
   const messages = {
-    poop: ['ВОТ ЭТО СОБАЧНИК', 'Прямо в делишки пёсика. Сам виноват.'],
+    poop: ['ВОТ ТАК ВЫГУЛ!', 'Прямо в делишки пёсика. Сам виноват.'],
     dog: ['ЧУЖОЙ ПЁС — НЕ ТВОЙ ПЁС', 'Злой пёс не оценил твой метод воспитания.'],
     crab: ['КРАБОВАЯ ОПАСНОСТЬ', 'Злой краб щипнул за пятки. Клешни оказались быстрее.'],
     cowboy: ['ВОТ И ПРИЕХАЛИ, КОВБОЙ', 'Лассо оказалось быстрее кроссовок. Пыльный финал.'],
@@ -907,7 +908,7 @@ function updateGame(delta) {
       saveBest();
       refreshLevelChain();
     }
-    const messages = ['', '1 ЗВЕЗДА! Следующий район откроется после забега', '2 ЗВЕЗДЫ! Ещё 1100 м до максимума', '3 ЗВЕЗДЫ! Легенда Собачника!'];
+    const messages = ['', '1 ЗВЕЗДА! Следующий район откроется после забега', '2 ЗВЕЗДЫ! Ещё 1100 м до максимума', '3 ЗВЕЗДЫ! Легенда выгула!'];
     showToast(messages[earnedStars], 2.8);
     audio.milestone();
   }

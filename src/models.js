@@ -742,24 +742,6 @@ export function createChineseWall() {
   return root;
 }
 
-export function createChineseGate() {
-  const root = new THREE.Group();
-  for (const side of [-1, 1]) {
-    cylinder(root, materials.red, [side * 3.25, 1.6, 0], [0.15, 0.19, 3.2, 10]);
-    cylinder(root, materials.gold, [side * 3.25, 0.15, 0], [0.28, 0.3, 0.3, 10]);
-    const lantern = createChineseLantern();
-    lantern.position.set(side * 1.7, 2.35, 0.1);
-    root.add(lantern);
-  }
-  box(root, materials.red, [0, 2.9, 0], [7.1, 0.22, 0.3]);
-  addPagodaRoof(root, 3.35, 4.25);
-  box(root, materials.gold, [0, 2.65, 0.2], [1.45, 0.66, 0.12]);
-  box(root, materials.brickDark, [0, 2.65, 0.27], [1.25, 0.48, 0.04]);
-  const emblem = addMesh(root, new THREE.OctahedronGeometry(0.18), materials.gold, [0, 2.65, 0.34]);
-  emblem.scale.y = 1.25;
-  return root;
-}
-
 export function createChineseBuilding(color, variant = 0) {
   const root = new THREE.Group();
   const wall = material(color);
