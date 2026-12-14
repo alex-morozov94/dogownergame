@@ -318,7 +318,7 @@ h1 span {
 
 .level-select {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 9px;
   margin: 0 0 15px;
 }
@@ -373,6 +373,19 @@ h1 span {
   color: #f4fff7;
   background: #438d72;
   border-color: var(--ink);
+}
+
+.level-option.wildwest-option.selected {
+  color: #fff4df;
+  background: #a6633f;
+  border-color: var(--ink);
+}
+
+.level-option.neon-option.selected {
+  color: #ffffff;
+  background: #793d91;
+  border-color: #ff4ea5;
+  box-shadow: 0 3px 0 rgba(59, 232, 239, 0.4);
 }
 
 .level-option svg {

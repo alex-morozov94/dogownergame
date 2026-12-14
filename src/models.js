@@ -47,10 +47,11 @@ const warmGlassMaterial = material(0xffd78a, { emissive: 0xffba55, emissiveInten
 
 export function setModelTheme(level) {
   const night = level === 'night';
-  glassMaterial.color.setHex(night ? 0xffcf75 : 0x9edce4);
-  glassMaterial.emissive.setHex(night ? 0xffa33f : 0x000000);
-  glassMaterial.emissiveIntensity = night ? 1.15 : 0;
-  cloudMaterial.color.setHex(night ? 0x65738e : 0xf8ffff);
+  const neon = level === 'neon';
+  glassMaterial.color.setHex(night ? 0xffcf75 : neon ? 0x4ce5ff : 0x9edce4);
+  glassMaterial.emissive.setHex(night ? 0xffa33f : neon ? 0x24b7db : 0x000000);
+  glassMaterial.emissiveIntensity = night ? 1.15 : neon ? 0.8 : 0;
+  cloudMaterial.color.setHex(night ? 0x65738e : neon ? 0x3a2856 : 0xf8ffff);
 }
 
 function addMesh(parent, geometry, mat, position = [0, 0, 0], scale = [1, 1, 1]) {
@@ -340,6 +341,101 @@ export function createGranny({ luxury = false, chinese = false } = {}) {
   return root;
 }
 
+export function createCowboy() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const leftLeg = makeLimb(body, materials.denim, [-0.2, 0.9, 0], 0.66, 0.13);
+  const rightLeg = makeLimb(body, materials.denim, [0.2, 0.9, 0], 0.66, 0.13);
+  for (const leg of [leftLeg, rightLeg]) {
+    box(leg, materials.brownDark, [0, -0.68, 0.09], [0.3, 0.2, 0.45]);
+    box(leg, materials.gold, [0, -0.55, 0.04], [0.28, 0.07, 0.24]);
+  }
+  cylinder(body, materials.red, [0, 1.27, 0], [0.32, 0.4, 0.78, 9]);
+  box(body, materials.brown, [-0.22, 1.3, 0.3], [0.2, 0.72, 0.06]);
+  box(body, materials.brown, [0.22, 1.3, 0.3], [0.2, 0.72, 0.06]);
+  box(body, materials.gold, [0, 0.96, 0.35], [0.18, 0.12, 0.05]);
+  const leftArm = makeLimb(body, materials.red, [-0.43, 1.55, 0], 0.55, 0.12);
+  const rightArm = makeLimb(body, materials.red, [0.43, 1.55, 0], 0.55, 0.12);
+  sphere(leftArm, materials.skin, [0, -0.61, 0], [0.12, 0.12, 0.12], 8);
+  sphere(rightArm, materials.skin, [0, -0.61, 0], [0.12, 0.12, 0.12], 8);
+  leftArm.rotation.z = -0.35;
+  rightArm.rotation.z = 0.5;
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.95, 0);
+  body.add(head);
+  sphere(head, materials.skin, [0, 0, 0], [0.34, 0.36, 0.32], 11);
+  for (const side of [-1, 1]) {
+    sphere(head, materials.ink, [side * 0.12, 0.04, 0.3], [0.035, 0.05, 0.025], 8);
+    const brow = box(head, materials.brownDark, [side * 0.12, 0.13, 0.3], [0.16, 0.035, 0.03]);
+    brow.rotation.z = side * 0.3;
+    sphere(head, materials.brownDark, [side * 0.085, -0.09, 0.31], [0.12, 0.055, 0.035], 8);
+  }
+  sphere(head, materials.skinShade, [0, -0.02, 0.32], [0.07, 0.08, 0.07], 8);
+  cylinder(head, materials.brown, [0, 0.31, 0], [0.52, 0.52, 0.08, 14]);
+  cylinder(head, materials.brownLight, [0, 0.48, 0], [0.25, 0.3, 0.3, 10]);
+  cylinder(head, materials.ink, [0, 0.37, 0], [0.31, 0.31, 0.07, 10]);
+  const bandana = cylinder(body, materials.red, [0, 1.56, 0.29], [0.2, 0, 0.28, 4]);
+  bandana.rotation.z = Math.PI;
+
+  const lasso = new THREE.Group();
+  lasso.position.set(0.68, 0.95, 0.2);
+  body.add(lasso);
+  addMesh(lasso, new THREE.TorusGeometry(0.28, 0.025, 6, 20), materials.tanLight);
+  cylinder(lasso, materials.tanLight, [-0.25, -0.25, 0], [0.02, 0.02, 0.55, 6], [0, 0, -0.65]);
+
+  root.scale.setScalar(0.92);
+  root.userData = { body, head, leftArm, rightArm, leftLeg, rightLeg, lasso };
+  return root;
+}
+
+export function createDiscoDancer() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const cyan = material(0x35c4d4);
+  const pink = material(0xe45b9f);
+  const leftLeg = makeLimb(body, cyan, [-0.2, 0.88, 0], 0.65, 0.13);
+  const rightLeg = makeLimb(body, cyan, [0.2, 0.88, 0], 0.65, 0.13);
+  for (const leg of [leftLeg, rightLeg]) {
+    cylinder(leg, cyan, [0, -0.52, 0], [0.13, 0.22, 0.35, 8]);
+    box(leg, materials.ink, [0, -0.74, 0.09], [0.34, 0.16, 0.45]);
+  }
+  addMesh(body, new THREE.CapsuleGeometry(0.35, 0.48, 4, 9), pink, [0, 1.32, 0]);
+  box(body, materials.white, [0, 1.39, 0.33], [0.16, 0.6, 0.035]);
+  for (const [x, y] of [[-0.2, 1.45], [0.22, 1.25], [-0.16, 1.12], [0.2, 1.52], [0.05, 1.02]]) {
+    sphere(body, materials.gold, [x, y, 0.35], [0.04, 0.04, 0.025], 7);
+  }
+  const leftArm = makeLimb(body, pink, [-0.43, 1.57, 0], 0.58, 0.11);
+  const rightArm = makeLimb(body, pink, [0.43, 1.57, 0], 0.58, 0.11);
+  sphere(leftArm, materials.skin, [0, -0.65, 0], [0.13, 0.13, 0.13], 8);
+  sphere(rightArm, materials.skin, [0, -0.65, 0], [0.13, 0.13, 0.13], 8);
+  leftArm.rotation.z = -2.2;
+  rightArm.rotation.z = 0.75;
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.98, 0);
+  body.add(head);
+  sphere(head, materials.skin, [0, 0, 0], [0.33, 0.35, 0.3], 11);
+  for (const [x, y, z] of [[-0.28, 0.18, -0.05], [0.28, 0.18, -0.05], [-0.2, 0.36, -0.06], [0.2, 0.36, -0.06], [0, 0.4, -0.08], [0, 0.2, -0.25]]) {
+    sphere(head, materials.brownDark, [x, y, z], [0.25, 0.25, 0.23], 9);
+  }
+  for (const side of [-1, 1]) {
+    const frame = addMesh(head, new THREE.TorusGeometry(0.105, 0.022, 6, 14), materials.gold, [side * 0.12, 0.035, 0.3]);
+    frame.scale.y = 0.75;
+    sphere(head, materials.ink, [side * 0.12, 0.035, 0.31], [0.085, 0.065, 0.022], 8);
+  }
+  box(head, materials.gold, [0, 0.04, 0.32], [0.07, 0.025, 0.025]);
+  sphere(head, materials.skinShade, [0, -0.06, 0.3], [0.065, 0.075, 0.065], 8);
+  box(head, materials.white, [0, -0.17, 0.285], [0.16, 0.045, 0.025]);
+  const chain = addMesh(body, new THREE.TorusGeometry(0.23, 0.025, 6, 16), materials.gold, [0, 1.47, 0.32]);
+  chain.scale.y = 0.75;
+
+  root.userData = { body, head, leftArm, rightArm, leftLeg, rightLeg };
+  return root;
+}
+
 export function createFlashlight() {
   const root = new THREE.Group();
   cylinder(root, materials.ink, [0, 0, 0], [0.09, 0.09, 0.34, 10], [Math.PI / 2, 0, 0]);
@@ -600,6 +696,105 @@ export function createChineseBuilding(color, variant = 0) {
   }
   box(root, materials.brickDark, [0, 0.72, 1.25], [0.65, 1.45, 0.08]);
   addPagodaRoof(root, 3.05, width * 0.76);
+  return root;
+}
+
+export function createCactus() {
+  const root = new THREE.Group();
+  const cactus = material(0x4f9660);
+  cylinder(root, cactus, [0, 0.85, 0], [0.17, 0.2, 1.7, 8]);
+  sphere(root, cactus, [0, 1.7, 0], [0.17, 0.18, 0.17], 8);
+  for (const side of [-1, 1]) {
+    cylinder(root, cactus, [side * 0.3, 0.85, 0], [0.1, 0.1, 0.55, 8], [0, 0, Math.PI / 2]);
+    cylinder(root, cactus, [side * 0.55, 1.1, 0], [0.1, 0.11, 0.65, 8]);
+    sphere(root, cactus, [side * 0.55, 1.43, 0], [0.1, 0.11, 0.1], 8);
+  }
+  return root;
+}
+
+export function createSaloon() {
+  const root = new THREE.Group();
+  const wood = material(0xa8734e);
+  box(root, wood, [0, 1.3, 0], [3.6, 2.6, 2.4]);
+  box(root, materials.brownDark, [0, 2.68, 0], [3.9, 0.18, 2.65]);
+  box(root, materials.brownDark, [0, 0.2, 1.55], [4.1, 0.18, 1.2]);
+  for (const x of [-1.55, 1.55]) cylinder(root, materials.brownDark, [x, 1.15, 1.75], [0.07, 0.09, 2.3, 7]);
+  for (const x of [-1.05, 1.05]) {
+    box(root, materials.white, [x, 1.35, 1.23], [0.8, 0.9, 0.08]);
+    box(root, glassMaterial, [x, 1.35, 1.29], [0.65, 0.75, 0.04]);
+  }
+  box(root, materials.blue, [-0.18, 0.75, 1.31], [0.32, 0.85, 0.06]);
+  box(root, materials.blue, [0.18, 0.75, 1.31], [0.32, 0.85, 0.06]);
+  box(root, materials.gold, [0, 2.65, 1.34], [2.2, 0.85, 0.12]);
+  const sign = addMesh(root, new THREE.PlaneGeometry(2.05, 0.72), new THREE.MeshBasicMaterial({ map: getSignTexture('SALOON') }), [0, 2.65, 1.405]);
+  sign.castShadow = false;
+  return root;
+}
+
+export function createWaterTower() {
+  const root = new THREE.Group();
+  for (const x of [-0.65, 0.65]) {
+    for (const z of [-0.65, 0.65]) cylinder(root, materials.brownDark, [x, 1.6, z], [0.06, 0.08, 3.2, 7]);
+  }
+  cylinder(root, materials.brownLight, [0, 3.45, 0], [1.05, 1.05, 1.35, 12]);
+  cylinder(root, materials.brownDark, [0, 4.3, 0], [0, 1.15, 0.65, 12]);
+  cylinder(root, materials.ink, [0, 3.15, 0], [1.07, 1.07, 0.08, 12]);
+  return root;
+}
+
+const neonTextures = new Map();
+function getNeonTexture(text, color) {
+  const key = `${text}-${color}`;
+  if (neonTextures.has(key)) return neonTextures.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, 512, 256);
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = '900 130px Arial, sans-serif';
+  context.shadowColor = color;
+  context.shadowBlur = 24;
+  context.strokeStyle = color;
+  context.lineWidth = 9;
+  context.strokeText(text, 256, 135);
+  context.fillStyle = '#ffffff';
+  context.fillText(text, 256, 135);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  neonTextures.set(key, texture);
+  return texture;
+}
+
+export function createNeonBuilding(variant = 0) {
+  const root = new THREE.Group();
+  const height = 3.8 + (variant % 3) * 0.8;
+  box(root, material(0x24233f), [0, height / 2, 0], [3.5, height, 2.8]);
+  const cyan = new THREE.MeshBasicMaterial({ color: 0x3be8ef });
+  const pink = new THREE.MeshBasicMaterial({ color: 0xff4ea5 });
+  for (const x of [-0.95, 0.95]) {
+    for (const y of [1.1, 2.3, 3.5]) {
+      if (y > height - 0.3) continue;
+      box(root, (variant + Math.round(y)) % 2 ? cyan : pink, [x, y, 1.43], [0.72, 0.65, 0.04]);
+    }
+  }
+  box(root, cyan, [0, height - 0.05, 0], [3.65, 0.09, 2.95]);
+  const signColor = variant % 2 ? '#ff4ea5' : '#3be8ef';
+  const sign = addMesh(root, new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: getNeonTexture(variant % 2 ? 'DISCO' : '80', signColor), transparent: true, depthWrite: false }), [0, height + 0.8, 1.25]);
+  sign.castShadow = false;
+  return root;
+}
+
+export function createNeonGate() {
+  const root = new THREE.Group();
+  const cyan = new THREE.MeshBasicMaterial({ color: 0x3be8ef });
+  const pink = new THREE.MeshBasicMaterial({ color: 0xff4ea5 });
+  for (const side of [-1, 1]) {
+    box(root, materials.ink, [side * 4.55, 1.8, 0], [0.18, 3.6, 0.18]);
+    box(root, side > 0 ? cyan : pink, [side * 4.55, 1.8, 0.11], [0.07, 3.5, 0.05]);
+  }
+  box(root, cyan, [0, 3.65, 0], [9.2, 0.08, 0.12]);
   return root;
 }
 

@@ -8,13 +8,18 @@ import {
   createChineseGate,
   createChineseLantern,
   createChineseWall,
+  createCactus,
   createLamp,
+  createNeonBuilding,
+  createNeonGate,
   createPalmTree,
   createChineseBuilding,
   createSign,
   createSnowdrift,
   createSnowman,
+  createSaloon,
   createTree,
+  createWaterTower,
   createWinterTree,
 } from './models.js';
 
@@ -101,12 +106,16 @@ export class World {
       const winter = new THREE.Group();
       const china = new THREE.Group();
       const tropics = new THREE.Group();
+      const wildwest = new THREE.Group();
+      const neon = new THREE.Group();
       chunk.position.z = 16 - i * this.chunkLength;
-      chunk.add(summer, winter, china, tropics);
+      chunk.add(summer, winter, china, tropics, wildwest, neon);
       chunk.userData.summer = summer;
       chunk.userData.winter = winter;
       chunk.userData.china = china;
       chunk.userData.tropics = tropics;
+      chunk.userData.wildwest = wildwest;
+      chunk.userData.neon = neon;
       this.group.add(chunk);
       this.chunks.push(chunk);
 
@@ -123,6 +132,8 @@ export class World {
       this.buildWinterChunk(winter, i, seededRandom(5723 + i * 137), winterHouseColors, iceGeometry, iceMaterial);
       this.buildChinaChunk(china, i, seededRandom(7301 + i * 173));
       this.buildTropicsChunk(tropics, i, seededRandom(3907 + i * 191));
+      this.buildWildWestChunk(wildwest, i, seededRandom(8209 + i * 211));
+      this.buildNeonChunk(neon, i);
     }
 
     for (let i = 0; i < 7; i += 1) {
@@ -343,18 +354,89 @@ export class World {
     }
   }
 
+  buildWildWestChunk(group, i, random) {
+    for (const side of [-1, 1]) {
+      const cactus = createCactus();
+      cactus.position.set(side * (5.3 + random() * 2.4), 0, (random() - 0.5) * 10);
+      cactus.scale.setScalar(0.75 + random() * 0.5);
+      group.add(cactus);
+
+      if (i % 4 === 0) {
+        const saloon = createSaloon();
+        saloon.position.set(side * 8.5, 0, -1.5);
+        saloon.scale.setScalar(0.9);
+        group.add(saloon);
+      }
+
+      if ((i === 4 && side === 1) || (i === 8 && side === -1)) {
+        const tower = createWaterTower();
+        tower.position.set(side * 7.2, 0, -3);
+        tower.scale.setScalar(0.8);
+        group.add(tower);
+      }
+
+      for (const z of [-4.5, 0, 4.5]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), new THREE.MeshStandardMaterial({ color: 0x6d4937, flatShading: true }));
+        post.position.set(side * 4.8, 0.42, z);
+        group.add(post);
+      }
+    }
+
+    if (i === 2 || i === 7) {
+      const sign = createSign(i === 2 ? 'ДИКИЙ\nЗАПАД!' : 'КОВБОИ\nНЕ ЖДУТ!');
+      sign.position.set(i === 2 ? 5.4 : -5.4, 0, -4);
+      sign.rotation.y = i === 2 ? -0.18 : 0.18;
+      sign.scale.setScalar(0.8);
+      group.add(sign);
+    }
+  }
+
+  buildNeonChunk(group, i) {
+    const cyan = new THREE.MeshBasicMaterial({ color: 0x3be8ef });
+    const pink = new THREE.MeshBasicMaterial({ color: 0xff4ea5 });
+    for (const x of [-3.55, -1.15, 1.15, 3.55]) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.018, 13.9), x < 0 ? pink : cyan);
+      line.position.set(x, 0.018, 0);
+      group.add(line);
+    }
+    for (const z of [-5, 0, 5]) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(8, 0.018, 0.035), z === 0 ? pink : cyan);
+      line.position.set(0, 0.018, z);
+      group.add(line);
+    }
+    for (const side of [-1, 1]) {
+      if (i % 2 === 0) {
+        const building = createNeonBuilding(i + (side > 0 ? 1 : 0));
+        building.position.set(side * 10.5, 0, -1.5);
+        group.add(building);
+      }
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), side > 0 ? cyan : pink);
+      pillar.position.set(side * 4.65, 1.1, 2.5);
+      group.add(pillar);
+    }
+    if (i % 4 === 2) {
+      const gate = createNeonGate();
+      gate.position.z = -4;
+      group.add(gate);
+    }
+  }
+
   setLevel(level) {
     this.level = level;
     const winter = level === 'winter';
     const night = level === 'night';
     const china = level === 'china';
     const tropics = level === 'tropics';
+    const wildwest = level === 'wildwest';
+    const neon = level === 'neon';
     const palettes = {
       summer: [0x83bd72, 0xe8c99e, 0xffe5b9, 0xcfae88, 0xe9cda5, 0xe5c69c],
       winter: [0xe7f1f4, 0xaacbd5, 0xf4fbff, 0x88adba, 0xb8d4dc, 0xc2dbe2],
       night: [0x0b171c, 0x182630, 0x35444e, 0x111c24, 0x1b2933, 0x1e2d37],
       china: [0x668568, 0xb7a687, 0xe3d4b4, 0x8a7967, 0xc2b394, 0xbbaa8c],
       tropics: [0xe5c486, 0xe9ca91, 0xffe4ae, 0xc5a472, 0xebcf98, 0xe5c48b],
+      wildwest: [0xd39158, 0xc28b5d, 0xe6b777, 0x8f6045, 0xcd9868, 0xc59062],
+      neon: [0x161a35, 0x242445, 0x31345e, 0x181a32, 0x29294b, 0x252544],
     };
     const [grass, path, curb, seam, slab, alternateSlab] = palettes[level] || palettes.summer;
     this.groundMaterials.grass.color.setHex(grass);
@@ -366,10 +448,12 @@ export class World {
     this.groundMaterials.slabs[1].color.setHex(alternateSlab);
     for (const material of this.groundMaterials.slabs) material.roughness = winter ? 0.58 : night ? 0.82 : 1;
     for (const chunk of this.chunks) {
-      chunk.userData.summer.visible = !winter && !china && !tropics;
+      chunk.userData.summer.visible = !winter && !china && !tropics && !wildwest && !neon;
       chunk.userData.winter.visible = winter;
       chunk.userData.china.visible = china;
       chunk.userData.tropics.visible = tropics;
+      chunk.userData.wildwest.visible = wildwest;
+      chunk.userData.neon.visible = neon;
     }
     this.tropicalWater.visible = tropics;
     for (const light of this.nightLights) light.visible = night;
