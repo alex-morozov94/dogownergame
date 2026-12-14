@@ -214,6 +214,7 @@ let grounded = true;
 let distance = 0;
 let boneCount = 0;
 let best = readNumber(recordKey(selectedLevel));
+let runStartingBest = 0;
 let speed = 2.2;
 let spawnRemaining = 20;
 let runPhase = 0;
@@ -261,7 +262,7 @@ function isLevelUnlocked(level) {
 }
 
 function starsMarkup(stars) {
-  return Array.from({ length: 3 }, (_, index) => `<span class="${index < stars ? 'earned' : ''}" aria-hidden="true">★</span>`).join('');
+  return Array.from({ length: 3 }, (_, index) => `<svg class="star ${index < stars ? 'earned' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.95 5.97 6.59.96-4.77 4.65 1.13 6.57L12 17.24 6.1 20.35l1.13-6.57L2.46 9.13l6.59-.96L12 2.2Z"/></svg>`).join('');
 }
 
 function refreshLevelChain() {
@@ -287,6 +288,37 @@ function refreshLevelChain() {
     }
     rating.innerHTML = starsMarkup(stars);
   });
+  requestAnimationFrame(updateLevelPath);
+}
+
+function updateLevelPath() {
+  const map = document.querySelector('.level-select');
+  const buttons = [...map.querySelectorAll('.level-option')];
+  if (!buttons.length) return;
+  let svg = map.querySelector('.level-path');
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('level-path');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path class="path-outline"/><path class="path-main"/>';
+    map.prepend(svg);
+  }
+  const points = buttons.map(button => ({
+    x: button.offsetLeft + button.offsetWidth / 2,
+    y: button.offsetTop + button.offsetHeight / 2,
+  }));
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1];
+    const to = points[index];
+    const vertical = to.y - from.y;
+    const direction = to.x >= from.x ? 1 : -1;
+    const bend = Math.min(42, Math.abs(to.x - from.x) * 0.2);
+    path += ` C ${from.x + direction * bend} ${from.y + vertical * 0.42}, ${to.x - direction * bend} ${to.y - vertical * 0.42}, ${to.x} ${to.y}`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${map.clientWidth} ${map.scrollHeight}`);
+  svg.style.height = `${map.scrollHeight}px`;
+  svg.querySelectorAll('path').forEach(element => element.setAttribute('d', path));
 }
 
 function saveBest() {
@@ -294,6 +326,15 @@ function saveBest() {
     localStorage.setItem(recordKey(selectedLevel), String(best));
   } catch {
     return;
+  }
+}
+
+function saveCurrentProgress() {
+  if (!['playing', 'paused', 'crashed'].includes(state)) return;
+  const result = Math.floor(distance);
+  if (result > best) {
+    best = result;
+    saveBest();
   }
 }
 
@@ -325,7 +366,7 @@ function selectLevel(level) {
   sun.intensity = theme.sunPower;
   renderer.toneMappingExposure = night ? 0.9 : 1.08;
   ui.game.dataset.level = selectedLevel;
-  ui.hudBrand.textContent = `ПОПАДАЛОВО${theme.short ? ` / ${theme.short}` : ''}`;
+  ui.hudBrand.textContent = `СОБАЧНИК${theme.short ? ` / ${theme.short}` : ''}`;
   ui.menuEyebrow.textContent = theme.eyebrow;
   ui.menuStory.textContent = theme.story;
   ui.menuSticker.textContent = theme.sticker;
@@ -334,7 +375,7 @@ function selectLevel(level) {
   document.querySelector('.enemy-list span:nth-child(3)').textContent = thirdEnemy;
   best = readNumber(recordKey(selectedLevel));
   refreshLevelChain();
-  document.querySelector(`.level-option[data-level="${selectedLevel}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  document.querySelector(`.level-option[data-level="${selectedLevel}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
 }
 
 function showScreen(screen) {
@@ -395,6 +436,7 @@ function startGame() {
   audio.click();
   clearGameObjects();
   selectLevel(selectedLevel);
+  runStartingBest = best;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
   state = 'playing';
@@ -591,8 +633,8 @@ function crash(kind) {
   spawnBurst(new THREE.Vector3(hero.position.x, 0.8 + jumpHeight, PLAYER_Z), color, 15, 4.5);
 
   const result = Math.floor(distance);
-  const previousBest = best;
-  const isRecord = result > best;
+  const previousBest = runStartingBest;
+  const isRecord = result > runStartingBest;
   if (isRecord) {
     best = result;
     saveBest();
@@ -613,7 +655,7 @@ function crash(kind) {
   refreshLevelChain();
 
   const messages = {
-    poop: ['ВОТ ЭТО ПОПАДАЛОВО', 'Прямо в делишки пёсика. Сам виноват.'],
+    poop: ['ВОТ ЭТО СОБАЧНИК', 'Прямо в делишки пёсика. Сам виноват.'],
     dog: ['ЧУЖОЙ ПЁС — НЕ ТВОЙ ПЁС', 'Злой пёс не оценил твой метод воспитания.'],
     crab: ['КРАБОВАЯ ОПАСНОСТЬ', 'Злой краб щипнул за пятки. Клешни оказались быстрее.'],
     cowboy: ['ВОТ И ПРИЕХАЛИ, КОВБОЙ', 'Лассо оказалось быстрее кроссовок. Пыльный финал.'],
@@ -860,7 +902,12 @@ function updateGame(delta) {
   const currentStars = getStars(distance);
   if (currentStars > earnedStars) {
     earnedStars = currentStars;
-    const messages = ['', '1 ЗВЕЗДА! Следующий район откроется после забега', '2 ЗВЕЗДЫ! Ещё 1100 м до максимума', '3 ЗВЕЗДЫ! Легенда Попадалова!'];
+    if (Math.floor(distance) > best) {
+      best = Math.floor(distance);
+      saveBest();
+      refreshLevelChain();
+    }
+    const messages = ['', '1 ЗВЕЗДА! Следующий район откроется после забега', '2 ЗВЕЗДЫ! Ещё 1100 м до максимума', '3 ЗВЕЗДЫ! Легенда Собачника!'];
     showToast(messages[earnedStars], 2.8);
     audio.milestone();
   }
@@ -926,6 +973,7 @@ function onResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.setSize(width, height);
+  requestAnimationFrame(updateLevelPath);
 }
 
 window.addEventListener('resize', onResize);
@@ -960,6 +1008,7 @@ window.addEventListener('blur', () => pressed.clear());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'playing') pauseGame();
 });
+window.addEventListener('pagehide', saveCurrentProgress);
 
 ui.game.addEventListener('pointerdown', event => {
   if (state !== 'playing' || event.target.closest('button')) return;
