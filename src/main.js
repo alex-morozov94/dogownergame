@@ -1,0 +1,741 @@
+import * as THREE from 'three';
+import './style.css';
+import { GameAudio } from './audio.js';
+import { World } from './world.js';
+import { Snowfall } from './winter.js';
+import { createBone, createDog, createGranny, createHero, createPoop } from './models.js';
+
+const $ = id => document.getElementById(id);
+const ui = {
+  game: $('game'),
+  scene: $('scene'),
+  hud: $('hud'),
+  menu: $('menu'),
+  pause: $('pause-screen'),
+  gameover: $('gameover-screen'),
+  touch: $('touch-controls'),
+  score: $('score'),
+  bones: $('bones'),
+  toast: $('toast'),
+  speedLines: $('speed-lines'),
+  finalScore: $('final-score'),
+  finalBones: $('final-bones'),
+  bestScore: $('best-score'),
+  newRecord: $('new-record'),
+  crashLabel: $('crash-label'),
+  crashMessage: $('crash-message'),
+  sound: $('sound-button'),
+  hudBrand: $('hud-brand'),
+  menuEyebrow: $('menu-eyebrow'),
+  menuStory: $('menu-story'),
+  menuSticker: $('menu-sticker'),
+};
+
+const LANES = [-2.25, 0, 2.25];
+const PLAYER_Z = 3;
+const audio = new GameAudio();
+let renderer;
+
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch {
+  $('webgl-error').classList.remove('hidden');
+  throw new Error('WebGL is unavailable');
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+ui.scene.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9edee7);
+scene.fog = new THREE.Fog(0x9edee7, 48, 126);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 260);
+camera.position.set(0, 5.4, 11.2);
+const cameraTarget = new THREE.Vector3(0, 1, -11);
+
+const hemisphere = new THREE.HemisphereLight(0xe9ffff, 0x6f8c56, 2.15);
+scene.add(hemisphere);
+const sun = new THREE.DirectionalLight(0xfff2d3, 3.1);
+sun.position.set(-9, 17, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.camera.left = -13;
+sun.shadow.camera.right = 13;
+sun.shadow.camera.top = 18;
+sun.shadow.camera.bottom = -9;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 60;
+sun.shadow.bias = -0.00025;
+sun.shadow.normalBias = 0.025;
+sun.target.position.set(0, 0, -10);
+scene.add(sun, sun.target);
+
+const world = new World(scene);
+const snowfall = new Snowfall(scene);
+const hero = createHero();
+hero.position.set(0, 0, PLAYER_Z);
+scene.add(hero);
+const corgi = createDog();
+corgi.scale.setScalar(0.72);
+corgi.position.set(1.15, 0, 1.75);
+scene.add(corgi);
+
+const particleGeometry = new THREE.SphereGeometry(0.065, 6, 4);
+const particleMaterials = new Map();
+const obstacles = [];
+const pickups = [];
+const particles = [];
+const clock = new THREE.Clock();
+const pressed = new Set();
+
+let state = 'menu';
+let selectedLevel = 'summer';
+let targetLane = 1;
+let jumpHeight = 0;
+let jumpVelocity = 0;
+let grounded = true;
+let distance = 0;
+let boneCount = 0;
+let best = readNumber(recordKey(selectedLevel));
+let speed = 2.2;
+let spawnRemaining = 20;
+let runPhase = 0;
+let elapsed = 0;
+let dustRemaining = 0;
+let milestone = 0;
+let crashTimer = 0;
+let cameraShake = 0;
+let toastTimer = 0;
+let swipeStart = null;
+let seenEnemies = new Set();
+
+function recordKey(level) {
+  return level === 'winter' ? 'popadalovo-best-winter' : 'popadalovo-best';
+}
+
+function readNumber(key) {
+  try {
+    const value = Number(localStorage.getItem(key));
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBest() {
+  try {
+    localStorage.setItem(recordKey(selectedLevel), String(best));
+  } catch {
+    return;
+  }
+}
+
+function selectLevel(level) {
+  selectedLevel = level === 'winter' ? 'winter' : 'summer';
+  const winter = selectedLevel === 'winter';
+  world.setLevel(selectedLevel);
+  snowfall.setVisible(winter);
+  scene.background.setHex(winter ? 0xb7cfdf : 0x9edee7);
+  scene.fog.color.setHex(winter ? 0xb7cfdf : 0x9edee7);
+  scene.fog.near = winter ? 42 : 48;
+  scene.fog.far = winter ? 118 : 126;
+  hemisphere.color.setHex(winter ? 0xeaf6ff : 0xe9ffff);
+  hemisphere.groundColor.setHex(winter ? 0x8b9ca8 : 0x6f8c56);
+  sun.color.setHex(winter ? 0xeaf2ff : 0xfff2d3);
+  sun.intensity = winter ? 2.65 : 3.1;
+  ui.game.dataset.level = selectedLevel;
+  ui.hudBrand.textContent = winter ? 'ПОПАДАЛОВО / ЗИМА' : 'ПОПАДАЛОВО';
+  ui.menuEyebrow.textContent = winter ? 'ЗИМНИЙ 3D-РАННЕР' : 'БЕЗОТВЕТСТВЕННЫЙ 3D-РАННЕР';
+  ui.menuStory.textContent = winter
+    ? 'Всё тот же пёсик, но теперь сюрпризы спрятаны под снегом. На льду заносит — перестраивайся заранее!'
+    : 'Ты не убрал за своим пёсиком — теперь убегай от последствий по всему району!';
+  ui.menuSticker.textContent = winter ? 'НЕ ПОСКОЛЬЗНИСЬ!' : 'НЕ НАСТУПИ!';
+  document.querySelectorAll('.level-option').forEach(button => {
+    const selected = button.dataset.level === selectedLevel;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  best = readNumber(recordKey(selectedLevel));
+}
+
+function showScreen(screen) {
+  for (const element of [ui.menu, ui.pause, ui.gameover]) {
+    element.classList.toggle('visible', element === screen);
+  }
+}
+
+function showToast(message, duration = 2.2) {
+  ui.toast.textContent = message;
+  ui.toast.classList.add('show');
+  toastTimer = duration;
+}
+
+function updateSoundButton() {
+  ui.game.classList.toggle('muted', !audio.enabled);
+  ui.sound.setAttribute('aria-label', audio.enabled ? 'Выключить звук' : 'Включить звук');
+}
+
+function removeObject(list, index) {
+  const { group } = list[index];
+  scene.remove(group);
+  if (list !== particles) {
+    group.traverse(child => {
+      if (child.isMesh) child.geometry.dispose();
+    });
+    group.userData.stinkMaterial?.dispose();
+  }
+  list.splice(index, 1);
+}
+
+function clearGameObjects() {
+  while (obstacles.length) removeObject(obstacles, obstacles.length - 1);
+  while (pickups.length) removeObject(pickups, pickups.length - 1);
+  while (particles.length) removeObject(particles, particles.length - 1);
+}
+
+function returnToMenu() {
+  clearGameObjects();
+  state = 'menu';
+  grounded = true;
+  jumpHeight = 0;
+  jumpVelocity = 0;
+  hero.rotation.set(0, 0, 0);
+  hero.userData.body.rotation.set(0, 0, 0);
+  hero.userData.body.position.set(0, 0, 0);
+  ui.hud.classList.add('hidden');
+  ui.touch.classList.add('hidden');
+  ui.speedLines.style.opacity = '0';
+  ui.toast.classList.remove('show');
+  showScreen(ui.menu);
+  selectLevel(selectedLevel);
+  audio.click();
+}
+
+function startGame() {
+  audio.init();
+  audio.click();
+  clearGameObjects();
+  selectLevel(selectedLevel);
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+
+  state = 'playing';
+  targetLane = 1;
+  jumpHeight = 0;
+  jumpVelocity = 0;
+  grounded = true;
+  distance = 0;
+  boneCount = 0;
+  speed = 11;
+  spawnRemaining = 19;
+  milestone = 0;
+  crashTimer = 0;
+  cameraShake = 0;
+  seenEnemies = new Set(['poop']);
+  hero.position.set(0, 0, PLAYER_Z);
+  hero.rotation.set(0, 0, 0);
+  hero.userData.body.rotation.set(0, 0, 0);
+  hero.userData.body.position.set(0, 0, 0);
+  corgi.position.set(3.42, 0, 1.6);
+  corgi.rotation.set(0, 0, 0);
+  ui.score.textContent = '0';
+  ui.bones.textContent = '0';
+  ui.hud.classList.remove('hidden');
+  ui.touch.classList.remove('hidden');
+  ui.newRecord.classList.remove('show');
+  ui.speedLines.style.opacity = '0';
+  showScreen(null);
+  spawnObstacle('poop', 1, -32);
+  spawnBone(0, -18, 0.75);
+  spawnBone(0, -20, 0.75);
+  spawnBone(0, -22, 0.75);
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const instructions = touch ? 'Свайпы или кнопки. Вверх — прыжок!' : 'A / D — в стороны, пробел — прыжок';
+  showToast(selectedLevel === 'winter' ? `Зимой заносит! ${instructions}` : instructions, 3.2);
+}
+
+function pauseGame() {
+  if (state !== 'playing') return;
+  state = 'paused';
+  ui.touch.classList.add('hidden');
+  showScreen(ui.pause);
+  audio.click();
+}
+
+function resumeGame() {
+  if (state !== 'paused') return;
+  audio.init();
+  audio.click();
+  state = 'playing';
+  ui.touch.classList.remove('hidden');
+  showScreen(null);
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+function moveLane(direction) {
+  if (state !== 'playing') return;
+  const nextLane = THREE.MathUtils.clamp(targetLane + direction, 0, 2);
+  if (nextLane === targetLane) return;
+  targetLane = nextLane;
+  audio.lane();
+}
+
+function jump() {
+  if (state !== 'playing' || !grounded) return;
+  grounded = false;
+  jumpVelocity = 9.4;
+  audio.jump();
+  spawnBurst(new THREE.Vector3(hero.position.x, 0.12, PLAYER_Z + 0.25), selectedLevel === 'winter' ? 0xf4fbff : 0xffe4b8, 5, 1.5);
+}
+
+function fastFall() {
+  if (state === 'playing' && !grounded) jumpVelocity = Math.min(jumpVelocity, -5.5);
+}
+
+function randomEnemy() {
+  const roll = Math.random();
+  if (roll < 0.5) return 'poop';
+  if (roll < 0.77) return 'dog';
+  return 'granny';
+}
+
+function spawnObstacle(kind, lane, z) {
+  const group = kind === 'poop' ? createPoop() : kind === 'dog' ? createDog({ enemy: true }) : createGranny();
+  group.position.set(LANES[lane], 0, z);
+  if (kind === 'dog') group.scale.setScalar(1.03);
+  scene.add(group);
+  obstacles.push({
+    kind,
+    lane,
+    group,
+    phase: Math.random() * Math.PI * 2,
+    speedBonus: kind === 'dog' ? 1.5 : 0,
+    passed: false,
+    warned: false,
+  });
+}
+
+function spawnBone(lane, z, height = 0.75) {
+  const group = createBone();
+  group.position.set(LANES[lane], height, z);
+  group.scale.setScalar(0.85);
+  scene.add(group);
+  pickups.push({ group, baseHeight: height, phase: Math.random() * Math.PI * 2 });
+}
+
+function spawnRow(z) {
+  const lanes = [0, 1, 2].sort(() => Math.random() - 0.5);
+  const doubleChance = distance < 90 ? 0 : Math.min(0.42, 0.18 + distance / 1600);
+  const count = Math.random() < doubleChance ? 2 : 1;
+  const kinds = [];
+
+  for (let i = 0; i < count; i += 1) {
+    let kind = randomEnemy();
+    if (i === 1 && kinds[0] === 'granny' && kind === 'granny') kind = 'poop';
+    kinds.push(kind);
+    spawnObstacle(kind, lanes[i], z);
+  }
+
+  if (Math.random() < 0.62) {
+    const freeLane = lanes[count];
+    const trailLength = Math.random() < 0.35 ? 3 : 2;
+    for (let i = 0; i < trailLength; i += 1) spawnBone(freeLane, z - 4 - i * 1.65);
+  }
+}
+
+function particleMaterial(color) {
+  if (!particleMaterials.has(color)) {
+    particleMaterials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
+  }
+  return particleMaterials.get(color);
+}
+
+function spawnBurst(position, color, count, force = 3) {
+  for (let i = 0; i < count; i += 1) {
+    const group = new THREE.Mesh(particleGeometry, particleMaterial(color));
+    group.position.copy(position);
+    group.castShadow = false;
+    const size = 0.7 + Math.random() * 1.4;
+    group.scale.setScalar(size);
+    scene.add(group);
+    particles.push({
+      group,
+      velocity: new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force + 0.8, (Math.random() - 0.5) * force),
+      life: 0.45 + Math.random() * 0.45,
+      initialScale: size,
+    });
+  }
+}
+
+function crash(kind) {
+  if (state !== 'playing') return;
+  state = 'crashed';
+  crashTimer = 0.9;
+  cameraShake = 0.55;
+  ui.touch.classList.add('hidden');
+  audio.crash(kind);
+  if (navigator.vibrate) navigator.vibrate(70);
+
+  const color = kind === 'poop' ? 0x75402b : kind === 'dog' ? 0x596572 : 0x8b67a5;
+  spawnBurst(new THREE.Vector3(hero.position.x, 0.8 + jumpHeight, PLAYER_Z), color, 15, 4.5);
+
+  const result = Math.floor(distance);
+  const isRecord = result > best;
+  if (isRecord) {
+    best = result;
+    saveBest();
+  }
+  ui.finalScore.textContent = `${result} м`;
+  ui.finalBones.textContent = String(boneCount);
+  ui.bestScore.textContent = `${Math.floor(best)} м`;
+  ui.newRecord.classList.toggle('show', isRecord && result > 0);
+
+  const messages = {
+    poop: ['ВОТ ЭТО ПОПАДАЛОВО', 'Прямо в делишки пёсика. Сам виноват.'],
+    dog: ['ЧУЖОЙ ПЁС — НЕ ТВОЙ ПЁС', 'Злой пёс не оценил твой метод воспитания.'],
+    granny: ['БАБУЛЬКА-2000', 'Бабулька оказалась быстрее. И значительно строже.'],
+  };
+  ui.crashLabel.textContent = messages[kind][0];
+  ui.crashMessage.textContent = messages[kind][1];
+}
+
+function updatePlayer(delta) {
+  const targetX = LANES[targetLane];
+  const oldX = hero.position.x;
+  const steering = selectedLevel === 'winter' ? 6.5 : 12;
+  hero.position.x = THREE.MathUtils.damp(oldX, targetX, steering, delta);
+  const lateralSpeed = (hero.position.x - oldX) / Math.max(delta, 0.001);
+  hero.rotation.y = THREE.MathUtils.damp(hero.rotation.y, -lateralSpeed * 0.025, 10, delta);
+  hero.rotation.z = THREE.MathUtils.damp(hero.rotation.z, -lateralSpeed * 0.022, 10, delta);
+
+  if (!grounded) {
+    jumpVelocity -= 24 * delta;
+    if (pressed.has('ArrowDown') || pressed.has('KeyS')) jumpVelocity -= 32 * delta;
+    jumpHeight += jumpVelocity * delta;
+    if (jumpHeight <= 0) {
+      jumpHeight = 0;
+      jumpVelocity = 0;
+      grounded = true;
+      spawnBurst(new THREE.Vector3(hero.position.x, 0.1, PLAYER_Z + 0.15), selectedLevel === 'winter' ? 0xf4fbff : 0xffe4b8, 4, 1.4);
+    }
+  }
+  hero.position.y = jumpHeight;
+}
+
+function updateHeroAnimation(delta, menu = false) {
+  runPhase += delta * (menu ? 7 : 7 + speed * 0.35);
+  const parts = hero.userData;
+  const swing = Math.sin(runPhase);
+
+  if (grounded || menu) {
+    parts.leftLeg.rotation.x = swing * 0.82;
+    parts.rightLeg.rotation.x = -swing * 0.82;
+    parts.leftArm.rotation.x = -swing * 0.72;
+    parts.rightArm.rotation.x = swing * 0.72;
+    parts.body.position.y = Math.abs(Math.cos(runPhase)) * 0.065;
+    parts.body.rotation.x = -0.09;
+  } else {
+    parts.leftLeg.rotation.x = THREE.MathUtils.damp(parts.leftLeg.rotation.x, -0.5, 10, delta);
+    parts.rightLeg.rotation.x = THREE.MathUtils.damp(parts.rightLeg.rotation.x, 0.55, 10, delta);
+    parts.leftArm.rotation.x = THREE.MathUtils.damp(parts.leftArm.rotation.x, -1.6, 8, delta);
+    parts.rightArm.rotation.x = THREE.MathUtils.damp(parts.rightArm.rotation.x, -1.6, 8, delta);
+    parts.body.position.y = 0;
+    parts.body.rotation.x = -0.04;
+  }
+  parts.head.rotation.z = Math.sin(runPhase * 0.5) * 0.035;
+}
+
+function updateDogAnimation(dog, delta, intensity = 1) {
+  const parts = dog.userData;
+  parts.phase = (parts.phase || 0) + delta * (10 + speed * 0.3) * intensity;
+  parts.legs.forEach((leg, index) => {
+    leg.rotation.x = Math.sin(parts.phase + (index % 2) * Math.PI + (index > 1 ? 0.5 : 0)) * 0.58;
+  });
+  parts.tail.rotation.z = Math.sin(elapsed * (parts.enemy ? 8 : 14)) * (parts.enemy ? 0.25 : 0.65);
+  parts.body.position.y = Math.abs(Math.sin(parts.phase)) * 0.045;
+}
+
+function updateObstacles(delta) {
+  for (let index = obstacles.length - 1; index >= 0; index -= 1) {
+    const obstacle = obstacles[index];
+    const { group, kind } = obstacle;
+    group.position.z += (speed + obstacle.speedBonus) * delta;
+    obstacle.phase += delta * 8;
+
+    if (kind === 'poop') {
+      const pulse = 1 + Math.sin(obstacle.phase * 0.6) * 0.025;
+      group.scale.set(pulse, 1 / pulse, pulse);
+      group.userData.stinkMaterial.opacity = 0.45 + Math.sin(obstacle.phase * 0.7) * 0.2;
+    } else if (kind === 'dog') {
+      updateDogAnimation(group, delta, 1.25);
+      group.userData.head.rotation.z = Math.sin(obstacle.phase * 0.45) * 0.07;
+    } else {
+      const parts = group.userData;
+      parts.body.rotation.z = Math.sin(obstacle.phase * 0.55) * 0.065;
+      parts.leftArm.rotation.x = Math.sin(obstacle.phase * 0.55) * 0.25;
+      parts.rightArm.rotation.x = -Math.sin(obstacle.phase * 0.55) * 0.25;
+      parts.bag.rotation.z = Math.sin(obstacle.phase * 0.55) * 0.12;
+      parts.pin.rotation.x = Math.sin(obstacle.phase * 0.7) * 0.25;
+    }
+
+    if (!obstacle.warned && group.position.z > -29 && !seenEnemies.has(kind)) {
+      obstacle.warned = true;
+      seenEnemies.add(kind);
+      showToast(kind === 'dog' ? 'Злой пёс! Уворачивайся или прыгай!' : 'Бабулька! Скорее в другую полосу!', 2.6);
+    }
+
+    const zDistance = Math.abs(group.position.z - PLAYER_Z);
+    const xDistance = Math.abs(group.position.x - hero.position.x);
+    if (zDistance < 0.78 && xDistance < (kind === 'granny' ? 0.82 : 0.72)) {
+      const clearance = kind === 'poop' ? 0.55 : kind === 'dog' ? 1.05 : 2.4;
+      if (jumpHeight < clearance) {
+        crash(kind);
+        return;
+      }
+    }
+
+    if (!obstacle.passed && group.position.z > PLAYER_Z + 1) obstacle.passed = true;
+    if (group.position.z > 16) removeObject(obstacles, index);
+  }
+}
+
+function updatePickups(delta) {
+  for (let index = pickups.length - 1; index >= 0; index -= 1) {
+    const pickup = pickups[index];
+    const { group } = pickup;
+    group.position.z += speed * delta;
+    group.position.y = pickup.baseHeight + Math.sin(elapsed * 5 + pickup.phase) * 0.11;
+    group.rotation.y += delta * 4.5;
+    group.rotation.z = Math.sin(elapsed * 2 + pickup.phase) * 0.18;
+
+    if (Math.abs(group.position.z - PLAYER_Z) < 0.85 && Math.abs(group.position.x - hero.position.x) < 0.72 && Math.abs(group.position.y - (jumpHeight + 0.75)) < 0.9) {
+      spawnBurst(group.position.clone(), 0xffd54a, 9, 2.8);
+      removeObject(pickups, index);
+      boneCount += 1;
+      ui.bones.textContent = String(boneCount);
+      audio.pickup();
+      continue;
+    }
+    if (group.position.z > 16) removeObject(pickups, index);
+  }
+}
+
+function updateParticles(delta) {
+  for (let index = particles.length - 1; index >= 0; index -= 1) {
+    const particle = particles[index];
+    particle.life -= delta;
+    particle.velocity.y -= 7 * delta;
+    particle.group.position.addScaledVector(particle.velocity, delta);
+    particle.group.rotation.x += delta * 5;
+    particle.group.scale.setScalar(particle.initialScale * Math.max(0.05, Math.min(1, particle.life * 2)));
+    if (particle.life <= 0 || particle.group.position.y < -0.2) removeObject(particles, index);
+  }
+}
+
+function updateCamera(delta) {
+  const menuOffset = state === 'menu' && window.innerWidth > 700 ? 0.6 : 0;
+  const desiredX = state === 'menu' ? menuOffset : hero.position.x * 0.16;
+  camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredX, 4, delta);
+  camera.position.y = THREE.MathUtils.damp(camera.position.y, 5.4 + jumpHeight * 0.09, 5, delta);
+  camera.position.z = 11.2;
+  if (cameraShake > 0) {
+    camera.position.x += (Math.random() - 0.5) * cameraShake;
+    camera.position.y += (Math.random() - 0.5) * cameraShake * 0.6;
+    cameraShake = Math.max(0, cameraShake - delta * 1.8);
+  }
+  cameraTarget.set(state === 'menu' ? menuOffset * 0.6 : camera.position.x * 0.25, 1, -11);
+  camera.lookAt(cameraTarget);
+}
+
+function updateGame(delta) {
+  speed = Math.min(24, 11 + distance * 0.011);
+  distance += speed * delta * 0.68;
+  spawnRemaining -= speed * delta;
+  if (spawnRemaining <= 0) {
+    spawnRow(-80);
+    spawnRemaining += Math.max(12, 18.5 - distance * 0.0035);
+  }
+
+  updatePlayer(delta);
+  world.update(delta, speed);
+  updateObstacles(delta);
+  if (state !== 'playing') return;
+  updatePickups(delta);
+  updateHeroAnimation(delta);
+  updateDogAnimation(corgi, delta, 0.9);
+  const companionX = window.innerWidth <= 700 ? hero.position.x + (targetLane === 2 ? -1.05 : 1.05) : 3.42;
+  corgi.position.x = THREE.MathUtils.damp(corgi.position.x, companionX, 7, delta);
+  corgi.position.z = 1.6 + Math.sin(elapsed * 2.5) * 0.15;
+
+  dustRemaining -= delta;
+  if (grounded && dustRemaining <= 0) {
+    dustRemaining = 0.14;
+    spawnBurst(new THREE.Vector3(hero.position.x + (Math.random() - 0.5) * 0.3, 0.07, PLAYER_Z + 0.3), selectedLevel === 'winter' ? 0xf4fbff : 0xe8c99e, 1, 0.65);
+  }
+
+  const currentMilestone = Math.floor(distance / 100);
+  if (currentMilestone > milestone) {
+    milestone = currentMilestone;
+    const cheers = ['100 метров чистых кроссовок!', 'Пёсик впечатлён!', 'Бабульки переходят на бег!', 'Легенда района!', 'Как какашки ни ложись!'];
+    showToast(`${milestone * 100} м — ${cheers[(milestone - 1) % cheers.length].replace(/^\d+ метров чистых кроссовок!$/, 'Кроссовки всё ещё чистые!')}`, 2.4);
+    audio.milestone();
+  }
+
+  ui.score.textContent = String(Math.floor(distance));
+  ui.speedLines.style.opacity = String(Math.max(0, (speed - 16) / 18));
+}
+
+function updateCrash(delta) {
+  crashTimer -= delta;
+  speed = Math.max(0, speed - delta * 18);
+  world.update(delta, speed);
+  hero.rotation.x = THREE.MathUtils.damp(hero.rotation.x, 1.25, 6, delta);
+  hero.position.y = Math.max(0.15, jumpHeight * 0.6);
+  hero.userData.leftArm.rotation.x = -1.7;
+  hero.userData.rightArm.rotation.x = -1.7;
+  if (crashTimer <= 0) {
+    state = 'gameover';
+    showScreen(ui.gameover);
+  }
+}
+
+function animate() {
+  const delta = Math.min(clock.getDelta(), 0.05);
+  elapsed += delta;
+
+  if (toastTimer > 0) {
+    toastTimer -= delta;
+    if (toastTimer <= 0) ui.toast.classList.remove('show');
+  }
+
+  if (state === 'playing') {
+    updateGame(delta);
+  } else if (state === 'menu') {
+    speed = 2.2;
+    world.update(delta, speed);
+    hero.position.x = window.innerWidth > 700 ? 1.45 : 0;
+    hero.position.y = 0;
+    hero.rotation.y = Math.PI * 0.86;
+    hero.rotation.z = 0;
+    updateHeroAnimation(delta, true);
+    corgi.position.set(hero.position.x + 1.25, 0, 1.8);
+    corgi.rotation.y = Math.PI * 0.78;
+    updateDogAnimation(corgi, delta, 0.65);
+  } else if (state === 'crashed') {
+    updateCrash(delta);
+  }
+
+  if (state !== 'paused') {
+    snowfall.update(delta, speed);
+    updateParticles(delta);
+  }
+  updateCamera(delta);
+  renderer.render(scene, camera);
+}
+
+function onResize() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  camera.aspect = width / height;
+  camera.fov = camera.aspect < 0.7 ? 72 : camera.aspect < 1.05 ? 61 : 52;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setSize(width, height);
+}
+
+window.addEventListener('resize', onResize);
+onResize();
+
+window.addEventListener('keydown', event => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(event.code)) event.preventDefault();
+  if (event.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(event.code)) return;
+  pressed.add(event.code);
+  if (event.repeat) return;
+
+  if (event.code === 'ArrowLeft' || event.code === 'KeyA') moveLane(-1);
+  if (event.code === 'ArrowRight' || event.code === 'KeyD') moveLane(1);
+  if (event.code === 'ArrowDown' || event.code === 'KeyS') fastFall();
+  if (['Space', 'ArrowUp', 'KeyW'].includes(event.code)) {
+    if (state === 'menu' || state === 'gameover') startGame();
+    else if (state === 'paused') resumeGame();
+    else jump();
+  }
+  if (event.code === 'Enter') {
+    if (state === 'menu' || state === 'gameover') startGame();
+    else if (state === 'paused') resumeGame();
+  }
+  if (event.code === 'Escape' || event.code === 'KeyP') {
+    if (state === 'playing') pauseGame();
+    else if (state === 'paused') resumeGame();
+  }
+});
+
+window.addEventListener('keyup', event => pressed.delete(event.code));
+window.addEventListener('blur', () => pressed.clear());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'playing') pauseGame();
+});
+
+ui.game.addEventListener('pointerdown', event => {
+  if (state !== 'playing' || event.target.closest('button')) return;
+  swipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+});
+
+ui.game.addEventListener('pointerup', event => {
+  if (!swipeStart || swipeStart.id !== event.pointerId || state !== 'playing') return;
+  const dx = event.clientX - swipeStart.x;
+  const dy = event.clientY - swipeStart.y;
+  swipeStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+  else if (dy < 0) jump();
+  else fastFall();
+});
+
+ui.game.addEventListener('pointercancel', () => { swipeStart = null; });
+ui.game.addEventListener('contextmenu', event => event.preventDefault());
+
+$('start-button').addEventListener('click', startGame);
+$('restart-button').addEventListener('click', startGame);
+$('pause-restart-button').addEventListener('click', startGame);
+$('pause-button').addEventListener('click', pauseGame);
+$('resume-button').addEventListener('click', resumeGame);
+$('pause-menu-button').addEventListener('click', returnToMenu);
+$('gameover-menu-button').addEventListener('click', returnToMenu);
+document.querySelectorAll('.level-option').forEach(button => {
+  button.addEventListener('click', () => {
+    if (state !== 'menu') return;
+    audio.init();
+    audio.click();
+    selectLevel(button.dataset.level);
+  });
+});
+$('left-button').addEventListener('pointerdown', event => { event.preventDefault(); moveLane(-1); });
+$('right-button').addEventListener('pointerdown', event => { event.preventDefault(); moveLane(1); });
+$('jump-button').addEventListener('pointerdown', event => { event.preventDefault(); jump(); });
+ui.sound.addEventListener('click', () => {
+  audio.enabled = !audio.enabled;
+  if (audio.enabled) {
+    audio.init();
+    audio.click();
+  }
+  try {
+    localStorage.setItem('popadalovo-muted', audio.enabled ? '0' : '1');
+  } catch {}
+  updateSoundButton();
+});
+
+try {
+  audio.enabled = localStorage.getItem('popadalovo-muted') !== '1';
+} catch {
+  audio.enabled = true;
+}
+selectLevel(selectedLevel);
+updateSoundButton();
+renderer.setAnimationLoop(animate);
