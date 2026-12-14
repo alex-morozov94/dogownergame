@@ -27,6 +27,8 @@ export class World {
     this.chunkCount = 11;
     this.chunks = [];
     this.clouds = [];
+    this.lamps = [];
+    this.nightLights = [];
     this.group = new THREE.Group();
     scene.add(this.group);
 
@@ -122,6 +124,12 @@ export class World {
       if (i % 3 === 1) {
         const lamp = createLamp();
         lamp.position.set(side * 4.85, 0, -3.5);
+        const light = new THREE.PointLight(0xffc873, 24, 14, 1.8);
+        light.position.set(0, 2.85, 0);
+        light.visible = false;
+        lamp.add(light);
+        this.lamps.push(lamp);
+        this.nightLights.push(light);
         group.add(lamp);
       }
 
@@ -211,18 +219,21 @@ export class World {
   setLevel(level) {
     this.level = level;
     const winter = level === 'winter';
-    this.groundMaterials.grass.color.setHex(winter ? 0xe7f1f4 : 0x83bd72);
-    this.groundMaterials.path.color.setHex(winter ? 0xaacbd5 : 0xe8c99e);
-    this.groundMaterials.path.roughness = winter ? 0.52 : 1;
-    this.groundMaterials.curb.color.setHex(winter ? 0xf4fbff : 0xffe5b9);
-    this.groundMaterials.seam.color.setHex(winter ? 0x88adba : 0xcfae88);
-    this.groundMaterials.slabs[0].color.setHex(winter ? 0xb8d4dc : 0xe9cda5);
-    this.groundMaterials.slabs[1].color.setHex(winter ? 0xc2dbe2 : 0xe5c69c);
-    for (const material of this.groundMaterials.slabs) material.roughness = winter ? 0.58 : 1;
+    const night = level === 'night';
+    this.groundMaterials.grass.color.setHex(night ? 0x263c43 : winter ? 0xe7f1f4 : 0x83bd72);
+    this.groundMaterials.path.color.setHex(night ? 0x4e6370 : winter ? 0xaacbd5 : 0xe8c99e);
+    this.groundMaterials.path.roughness = winter ? 0.52 : night ? 0.82 : 1;
+    this.groundMaterials.curb.color.setHex(night ? 0x82949e : winter ? 0xf4fbff : 0xffe5b9);
+    this.groundMaterials.seam.color.setHex(night ? 0x334955 : winter ? 0x88adba : 0xcfae88);
+    this.groundMaterials.slabs[0].color.setHex(night ? 0x536b78 : winter ? 0xb8d4dc : 0xe9cda5);
+    this.groundMaterials.slabs[1].color.setHex(night ? 0x5d717d : winter ? 0xc2dbe2 : 0xe5c69c);
+    for (const material of this.groundMaterials.slabs) material.roughness = winter ? 0.58 : night ? 0.82 : 1;
     for (const chunk of this.chunks) {
       chunk.userData.summer.visible = !winter;
       chunk.userData.winter.visible = winter;
     }
+    for (const light of this.nightLights) light.visible = night;
+    for (const lamp of this.lamps) lamp.userData.bulbMaterial.emissiveIntensity = night ? 2.4 : 0.05;
   }
 
   update(delta, speed) {

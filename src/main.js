@@ -3,7 +3,8 @@ import './style.css';
 import { GameAudio } from './audio.js';
 import { World } from './world.js';
 import { Snowfall } from './winter.js';
-import { createBone, createDog, createGranny, createHero, createPoop } from './models.js';
+import { NightAtmosphere } from './night.js';
+import { createBone, createDog, createFlashlight, createGranny, createHero, createPoop, setModelTheme } from './models.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
@@ -33,6 +34,9 @@ const ui = {
 
 const LANES = [-2.25, 0, 2.25];
 const PLAYER_Z = 3;
+const START_SPEED = 14;
+const MAX_SPEED = 30;
+const ACCELERATION = 0.028;
 const audio = new GameAudio();
 let renderer;
 
@@ -79,6 +83,7 @@ scene.add(sun, sun.target);
 
 const world = new World(scene);
 const snowfall = new Snowfall(scene);
+const nightAtmosphere = new NightAtmosphere(scene);
 const hero = createHero();
 hero.position.set(0, 0, PLAYER_Z);
 scene.add(hero);
@@ -86,6 +91,40 @@ const corgi = createDog();
 corgi.scale.setScalar(0.72);
 corgi.position.set(1.15, 0, 1.75);
 scene.add(corgi);
+
+const flashlightModel = createFlashlight();
+flashlightModel.position.set(0, -0.65, -0.12);
+hero.userData.rightArm.add(flashlightModel);
+const flashlight = new THREE.SpotLight(0xffe6a3, 95, 40, 0.38, 0.5, 1.2);
+flashlight.position.set(0.4, 1.25, -0.35);
+flashlight.target.position.set(0, 0.25, -18);
+hero.add(flashlight, flashlight.target);
+const flashlightBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.08, 3.6, 15, 24, 1, true),
+  new THREE.MeshBasicMaterial({
+    color: 0xffe6a3,
+    transparent: true,
+    opacity: 0.055,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }),
+);
+flashlightBeam.position.set(0.35, 0.9, -7.7);
+flashlightBeam.rotation.x = Math.PI / 2;
+hero.add(flashlightBeam);
+
+const glowingCollar = new THREE.Group();
+const collarRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.29, 0.045, 7, 20),
+  new THREE.MeshStandardMaterial({ color: 0x63f2ff, emissive: 0x35ddef, emissiveIntensity: 2.8 }),
+);
+collarRing.position.set(0, 0.76, -0.28);
+const collarLight = new THREE.PointLight(0x45e7ff, 3.5, 2.8, 1.5);
+collarLight.position.set(0, 0.82, -0.25);
+glowingCollar.add(collarRing, collarLight);
+corgi.add(glowingCollar);
+const nightGear = [flashlightModel, flashlight, flashlightBeam, glowingCollar];
 
 const particleGeometry = new THREE.SphereGeometry(0.065, 6, 4);
 const particleMaterials = new Map();
@@ -117,7 +156,9 @@ let swipeStart = null;
 let seenEnemies = new Set();
 
 function recordKey(level) {
-  return level === 'winter' ? 'popadalovo-best-winter' : 'popadalovo-best';
+  if (level === 'winter') return 'popadalovo-best-winter';
+  if (level === 'night') return 'popadalovo-best-night';
+  return 'popadalovo-best';
 }
 
 function readNumber(key) {
@@ -138,25 +179,33 @@ function saveBest() {
 }
 
 function selectLevel(level) {
-  selectedLevel = level === 'winter' ? 'winter' : 'summer';
+  selectedLevel = ['summer', 'winter', 'night'].includes(level) ? level : 'summer';
   const winter = selectedLevel === 'winter';
+  const night = selectedLevel === 'night';
   world.setLevel(selectedLevel);
+  setModelTheme(selectedLevel);
   snowfall.setVisible(winter);
-  scene.background.setHex(winter ? 0xb7cfdf : 0x9edee7);
-  scene.fog.color.setHex(winter ? 0xb7cfdf : 0x9edee7);
-  scene.fog.near = winter ? 42 : 48;
-  scene.fog.far = winter ? 118 : 126;
-  hemisphere.color.setHex(winter ? 0xeaf6ff : 0xe9ffff);
-  hemisphere.groundColor.setHex(winter ? 0x8b9ca8 : 0x6f8c56);
-  sun.color.setHex(winter ? 0xeaf2ff : 0xfff2d3);
-  sun.intensity = winter ? 2.65 : 3.1;
+  nightAtmosphere.setVisible(night);
+  for (const object of nightGear) object.visible = night;
+  scene.background.setHex(night ? 0x111a31 : winter ? 0xb7cfdf : 0x9edee7);
+  scene.fog.color.setHex(night ? 0x18243a : winter ? 0xb7cfdf : 0x9edee7);
+  scene.fog.near = night ? 36 : winter ? 42 : 48;
+  scene.fog.far = night ? 108 : winter ? 118 : 126;
+  hemisphere.color.setHex(night ? 0x7187bd : winter ? 0xeaf6ff : 0xe9ffff);
+  hemisphere.groundColor.setHex(night ? 0x192a31 : winter ? 0x8b9ca8 : 0x6f8c56);
+  hemisphere.intensity = night ? 0.85 : 2.15;
+  sun.color.setHex(night ? 0x9ebcff : winter ? 0xeaf2ff : 0xfff2d3);
+  sun.intensity = night ? 1.05 : winter ? 2.65 : 3.1;
+  renderer.toneMappingExposure = night ? 1 : 1.08;
   ui.game.dataset.level = selectedLevel;
-  ui.hudBrand.textContent = winter ? 'ПОПАДАЛОВО / ЗИМА' : 'ПОПАДАЛОВО';
-  ui.menuEyebrow.textContent = winter ? 'ЗИМНИЙ 3D-РАННЕР' : 'БЕЗОТВЕТСТВЕННЫЙ 3D-РАННЕР';
-  ui.menuStory.textContent = winter
-    ? 'Всё тот же пёсик, но теперь сюрпризы спрятаны под снегом. На льду заносит — перестраивайся заранее!'
-    : 'Ты не убрал за своим пёсиком — теперь убегай от последствий по всему району!';
-  ui.menuSticker.textContent = winter ? 'НЕ ПОСКОЛЬЗНИСЬ!' : 'НЕ НАСТУПИ!';
+  ui.hudBrand.textContent = night ? 'ПОПАДАЛОВО / НОЧЬ' : winter ? 'ПОПАДАЛОВО / ЗИМА' : 'ПОПАДАЛОВО';
+  ui.menuEyebrow.textContent = night ? 'НОЧНОЙ 3D-РАННЕР' : winter ? 'ЗИМНИЙ 3D-РАННЕР' : 'БЕЗОТВЕТСТВЕННЫЙ 3D-РАННЕР';
+  ui.menuStory.textContent = night
+    ? 'Фонарик у хозяина, светящийся ошейник у пёсика. Злые бабульки не спят даже ночью!'
+    : winter
+      ? 'Всё тот же пёсик, но теперь сюрпризы спрятаны под снегом. На льду заносит — перестраивайся заранее!'
+      : 'Ты не убрал за своим пёсиком — теперь убегай от последствий по всему району!';
+  ui.menuSticker.textContent = night ? 'СВЕТИ ВПЕРЁД!' : winter ? 'НЕ ПОСКОЛЬЗНИСЬ!' : 'НЕ НАСТУПИ!';
   document.querySelectorAll('.level-option').forEach(button => {
     const selected = button.dataset.level === selectedLevel;
     button.classList.toggle('selected', selected);
@@ -232,7 +281,7 @@ function startGame() {
   grounded = true;
   distance = 0;
   boneCount = 0;
-  speed = 11;
+  speed = START_SPEED;
   spawnRemaining = 19;
   milestone = 0;
   crashTimer = 0;
@@ -257,7 +306,8 @@ function startGame() {
   spawnBone(0, -22, 0.75);
   const touch = window.matchMedia('(pointer: coarse)').matches;
   const instructions = touch ? 'Свайпы или кнопки. Вверх — прыжок!' : 'A / D — в стороны, пробел — прыжок';
-  showToast(selectedLevel === 'winter' ? `Зимой заносит! ${instructions}` : instructions, 3.2);
+  const levelHint = selectedLevel === 'winter' ? 'Зимой заносит! ' : selectedLevel === 'night' ? 'Фонарик включён! ' : '';
+  showToast(`${levelHint}${instructions}`, 3.2);
 }
 
 function pauseGame() {
@@ -554,7 +604,7 @@ function updateCamera(delta) {
 }
 
 function updateGame(delta) {
-  speed = Math.min(24, 11 + distance * 0.011);
+  speed = Math.min(MAX_SPEED, START_SPEED + distance * ACCELERATION);
   distance += speed * delta * 0.68;
   spawnRemaining -= speed * delta;
   if (spawnRemaining <= 0) {

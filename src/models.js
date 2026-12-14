@@ -37,6 +37,14 @@ const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xf8ffff });
 const glassMaterial = material(0x9edce4, { roughness: 0.25 });
 const warmGlassMaterial = material(0xffd78a, { emissive: 0xffba55, emissiveIntensity: 0.22, roughness: 0.4 });
 
+export function setModelTheme(level) {
+  const night = level === 'night';
+  glassMaterial.color.setHex(night ? 0xffcf75 : 0x9edce4);
+  glassMaterial.emissive.setHex(night ? 0xffa33f : 0x000000);
+  glassMaterial.emissiveIntensity = night ? 1.15 : 0;
+  cloudMaterial.color.setHex(night ? 0x65738e : 0xf8ffff);
+}
+
 function addMesh(parent, geometry, mat, position = [0, 0, 0], scale = [1, 1, 1]) {
   const object = new THREE.Mesh(geometry, mat);
   object.position.set(...position);
@@ -258,6 +266,15 @@ export function createGranny() {
   return root;
 }
 
+export function createFlashlight() {
+  const root = new THREE.Group();
+  cylinder(root, materials.ink, [0, 0, 0], [0.09, 0.09, 0.34, 10], [Math.PI / 2, 0, 0]);
+  cylinder(root, materials.blue, [0, 0, -0.18], [0.14, 0.11, 0.15, 10], [Math.PI / 2, 0, 0]);
+  cylinder(root, materials.gold, [0, 0, -0.265], [0.105, 0.105, 0.025, 12], [Math.PI / 2, 0, 0]);
+  box(root, materials.red, [0, 0.095, 0.015], [0.055, 0.035, 0.08]);
+  return root;
+}
+
 export function createBone() {
   const root = new THREE.Group();
   cylinder(root, materials.gold, [0, 0, 0], [0.095, 0.095, 0.46, 8], [0, 0, Math.PI / 2]);
@@ -358,10 +375,12 @@ export function createBuilding(color = 0xf2b49d, variant = 0, winter = false) {
 
 export function createLamp(winter = false) {
   const root = new THREE.Group();
+  const bulbMaterial = material(0xfff3c4, { emissive: 0xffc65c, emissiveIntensity: 0.05 });
   cylinder(root, materials.ink, [0, 1.45, 0], [0.055, 0.085, 2.9, 8]);
   cylinder(root, materials.ink, [0, 0.12, 0], [0.17, 0.2, 0.24, 8]);
-  sphere(root, materials.white, [0, 3, 0], [0.25, 0.3, 0.25], 8);
+  sphere(root, bulbMaterial, [0, 3, 0], [0.25, 0.3, 0.25], 8);
   cylinder(root, materials.ink, [0, 3.3, 0], [0, 0.31, 0.22, 8]);
+  root.userData.bulbMaterial = bulbMaterial;
   if (winter) {
     cylinder(root, materials.snow, [0, 3.4, 0], [0, 0.27, 0.17, 8]);
     sphere(root, materials.snow, [0, 0.09, 0], [0.28, 0.12, 0.26], 8);
