@@ -32,6 +32,8 @@ const palette = {
   luxury: 0x652f55,
   fur: 0xe8d6bc,
   pearl: 0xfff4d6,
+  jade: 0x4a9d79,
+  bamboo: 0x63975b,
 };
 
 function material(color, options = {}) {
@@ -229,11 +231,12 @@ export function createPoop() {
   return root;
 }
 
-export function createGranny({ luxury = false } = {}) {
+export function createGranny({ luxury = false, chinese = false } = {}) {
   const root = new THREE.Group();
   const body = new THREE.Group();
-  const coat = luxury ? materials.luxury : materials.purple;
-  const coatDark = luxury ? materials.brickDark : materials.purpleDark;
+  const coat = chinese ? materials.red : luxury ? materials.luxury : materials.purple;
+  const coatDark = chinese ? materials.brickDark : luxury ? materials.brickDark : materials.purpleDark;
+  const hair = chinese ? materials.ink : materials.hair;
   root.add(body);
 
   const leftLeg = makeLimb(body, materials.ink, [-0.19, 0.28, 0], 0.24, 0.09);
@@ -245,6 +248,17 @@ export function createGranny({ luxury = false } = {}) {
   sphere(body, coatDark, [0, 1.14, 0], [0.42, 0.38, 0.32], 10);
   if (!luxury) box(body, materials.white, [0, 0.78, 0.37], [0.43, 0.58, 0.035]);
   for (let i = 0; i < 3; i += 1) sphere(body, materials.gold, [0, 1.13 - i * 0.17, 0.345], [0.035, 0.035, 0.025], 6);
+  if (chinese) {
+    for (let petal = 0; petal < 5; petal += 1) {
+      const angle = (petal / 5) * Math.PI * 2;
+      sphere(body, materials.gold, [Math.cos(angle) * 0.1, 0.82 + Math.sin(angle) * 0.1, 0.37], [0.055, 0.035, 0.02], 7);
+    }
+    for (let bead = 0; bead < 9; bead += 1) {
+      const angle = (bead / 8) * Math.PI;
+      sphere(body, materials.jade, [Math.cos(angle) * 0.25, 1.26 - Math.sin(angle) * 0.17, 0.34], [0.04, 0.04, 0.03], 7);
+    }
+    addMesh(body, new THREE.OctahedronGeometry(0.07), materials.jade, [0, 1.04, 0.37]);
+  }
 
   const leftArm = makeLimb(body, coatDark, [-0.4, 1.25, 0], 0.52, 0.12);
   const rightArm = makeLimb(body, coatDark, [0.4, 1.25, 0], 0.52, 0.12);
@@ -252,7 +266,7 @@ export function createGranny({ luxury = false } = {}) {
   sphere(rightArm, materials.skin, [0, -0.57, 0], [0.12, 0.12, 0.12], 8);
   leftArm.rotation.z = -0.4;
   rightArm.rotation.z = 0.25;
-  if (luxury) {
+  if (luxury && !chinese) {
     const collar = addMesh(body, new THREE.TorusGeometry(0.3, 0.1, 7, 16), materials.fur, [0, 1.29, 0]);
     collar.rotation.x = Math.PI / 2;
     for (const arm of [leftArm, rightArm]) {
@@ -263,6 +277,11 @@ export function createGranny({ luxury = false } = {}) {
       const angle = (i / 8) * Math.PI;
       sphere(body, materials.pearl, [Math.cos(angle) * 0.25, 1.26 - Math.sin(angle) * 0.17, 0.34], [0.038, 0.038, 0.03], 7);
     }
+  }
+
+  if (chinese) {
+    const collar = addMesh(body, new THREE.TorusGeometry(0.28, 0.045, 6, 14), materials.gold, [0, 1.29, 0]);
+    collar.rotation.x = Math.PI / 2;
   }
 
   const bag = new THREE.Group();
@@ -277,16 +296,23 @@ export function createGranny({ luxury = false } = {}) {
   pin.position.set(-0.56, 0.7, 0.18);
   pin.rotation.z = Math.PI / 2.8;
   body.add(pin);
-  cylinder(pin, materials.tanLight, [0, 0, 0], [0.09, 0.09, 0.65, 10]);
+  cylinder(pin, chinese ? materials.bamboo : materials.tanLight, [0, 0, 0], [0.09, 0.09, 0.65, 10]);
   cylinder(pin, materials.brown, [0, 0.42, 0], [0.04, 0.04, 0.2]);
   cylinder(pin, materials.brown, [0, -0.42, 0], [0.04, 0.04, 0.2]);
 
   const head = new THREE.Group();
   head.position.set(0, 1.57, 0.02);
   body.add(head);
-  sphere(head, materials.hair, [0, 0.09, -0.06], [0.36, 0.36, 0.32], 10);
+  sphere(head, hair, [0, 0.09, -0.06], [0.36, 0.36, 0.32], 10);
   sphere(head, materials.skin, [0, -0.01, 0.045], [0.3, 0.32, 0.28], 10);
-  sphere(head, materials.hair, [0, 0.32, -0.19], [0.2, 0.2, 0.19], 8);
+  if (!chinese) sphere(head, hair, [0, 0.32, -0.19], [0.2, 0.2, 0.19], 8);
+  if (chinese) {
+    for (const side of [-1, 1]) {
+      sphere(head, hair, [side * 0.27, 0.28, -0.08], [0.19, 0.2, 0.18], 9);
+      const pin = cylinder(head, materials.gold, [side * 0.27, 0.29, -0.06], [0.025, 0.025, 0.48, 6]);
+      pin.rotation.z = Math.PI / 2;
+    }
+  }
   for (const side of [-1, 1]) {
     const glasses = addMesh(head, new THREE.TorusGeometry(0.105, 0.018, 6, 14), luxury ? materials.gold : materials.ink, [side * 0.12, 0.025, 0.3]);
     glasses.castShadow = false;
@@ -303,9 +329,11 @@ export function createGranny({ luxury = false } = {}) {
       sphere(head, materials.ink, [side * 0.12, 0.025, 0.315], [0.088, 0.068, 0.022], 8);
       sphere(head, materials.gold, [side * 0.29, -0.1, 0.13], [0.055, 0.075, 0.035], 8);
     }
-    cylinder(head, materials.fur, [0, 0.35, -0.02], [0.34, 0.37, 0.25, 10]);
-    cylinder(head, materials.gold, [0, 0.27, -0.02], [0.375, 0.375, 0.055, 12]);
-    addMesh(head, new THREE.OctahedronGeometry(0.075), materials.red, [0, 0.35, 0.355]);
+    if (!chinese) {
+      cylinder(head, materials.fur, [0, 0.35, -0.02], [0.34, 0.37, 0.25, 10]);
+      cylinder(head, materials.gold, [0, 0.27, -0.02], [0.375, 0.375, 0.055, 12]);
+      addMesh(head, new THREE.OctahedronGeometry(0.075), materials.red, [0, 0.35, 0.355]);
+    }
   }
 
   root.userData = { body, head, leftArm, rightArm, leftLeg, rightLeg, bag, pin };
@@ -329,6 +357,77 @@ export function createBone() {
       sphere(root, materials.gold, [x, y, 0], [0.14, 0.14, 0.12], 8);
     }
   }
+  return root;
+}
+
+export function createCrab() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const shell = material(0xe66a45);
+  const shellDark = material(0xb9413c);
+  sphere(body, shell, [0, 0.35, 0], [0.57, 0.25, 0.4], 10);
+  sphere(body, shellDark, [0, 0.3, -0.16], [0.46, 0.17, 0.3], 9);
+  const legs = [];
+  for (const side of [-1, 1]) {
+    for (let index = 0; index < 3; index += 1) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.38, 0.3, -0.22 + index * 0.22);
+      body.add(pivot);
+      const leg = box(pivot, shellDark, [side * 0.25, -0.07, 0], [0.48, 0.075, 0.1]);
+      leg.rotation.z = side * 0.25;
+      legs.push(pivot);
+    }
+    sphere(body, shellDark, [side * 0.19, 0.58, 0.18], [0.045, 0.22, 0.045], 7);
+    sphere(body, materials.white, [side * 0.19, 0.76, 0.23], [0.12, 0.13, 0.1], 8);
+    sphere(body, materials.ink, [side * 0.19, 0.76, 0.32], [0.05, 0.065, 0.025], 8);
+    const brow = box(body, materials.ink, [side * 0.19, 0.9, 0.24], [0.18, 0.04, 0.04]);
+    brow.rotation.z = side * 0.35;
+  }
+  const leftClaw = new THREE.Group();
+  const rightClaw = new THREE.Group();
+  for (const [claw, side] of [[leftClaw, -1], [rightClaw, 1]]) {
+    claw.position.set(side * 0.62, 0.5, 0.23);
+    body.add(claw);
+    box(claw, shellDark, [side * 0.15, 0, 0], [0.38, 0.12, 0.13]);
+    const pincer = addMesh(claw, new THREE.TorusGeometry(0.19, 0.075, 6, 12, Math.PI * 1.5), shell, [side * 0.38, 0.1, 0.03]);
+    pincer.rotation.z = side * 0.55;
+  }
+  root.userData = { body, legs, leftClaw, rightClaw };
+  return root;
+}
+
+export function createPalmTree(variant = 0) {
+  const root = new THREE.Group();
+  for (let segment = 0; segment < 3; segment += 1) {
+    const trunk = cylinder(root, materials.brownLight, [segment * 0.1, 0.55 + segment * 0.9, 0], [0.13, 0.17, 1.05, 8]);
+    trunk.rotation.z = -0.11;
+  }
+  const crown = new THREE.Group();
+  crown.position.set(0.25, 3.05, 0);
+  crown.rotation.y = variant * 0.4;
+  root.add(crown);
+  const leafMaterial = material(variant % 2 ? 0x4d9b66 : 0x3d8c68);
+  for (let index = 0; index < 7; index += 1) {
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (index / 7) * Math.PI * 2;
+    crown.add(pivot);
+    const leaf = sphere(pivot, leafMaterial, [0.78, -0.08, 0], [0.9, 0.09, 0.28], 8);
+    leaf.rotation.z = -0.22;
+  }
+  for (const [x, z] of [[-0.16, 0.1], [0.14, 0.14], [0.05, -0.14]]) {
+    sphere(crown, materials.brown, [x, -0.22, z], [0.16, 0.17, 0.16], 8);
+  }
+  return root;
+}
+
+export function createBeachUmbrella(variant = 0) {
+  const root = new THREE.Group();
+  cylinder(root, materials.brown, [0, 0.8, 0], [0.035, 0.05, 1.6, 8]);
+  cylinder(root, variant % 2 ? materials.gold : materials.red, [0, 1.65, 0], [0.05, 1.15, 0.48, 12]);
+  const rim = addMesh(root, new THREE.TorusGeometry(1.08, 0.035, 6, 18), materials.white, [0, 1.48, 0]);
+  rim.rotation.x = Math.PI / 2;
+  sphere(root, materials.gold, [0, 1.94, 0], [0.08, 0.1, 0.08], 7);
   return root;
 }
 
@@ -419,72 +518,88 @@ export function createBuilding(color = 0xf2b49d, variant = 0, winter = false) {
   return root;
 }
 
-export function createKremlinTower() {
-  const root = new THREE.Group();
-  box(root, materials.brick, [0, 1.65, 0], [1.75, 3.3, 1.75]);
-  box(root, materials.pearl, [0, 0.2, 0], [1.9, 0.28, 1.9]);
-  box(root, materials.pearl, [0, 3.05, 0], [1.9, 0.18, 1.9]);
-  box(root, materials.brickDark, [0, 3.65, 0], [1.3, 1.15, 1.3]);
+function addPagodaRoof(parent, y, radius) {
+  const roof = cylinder(parent, materials.kremlinGreen, [0, y, 0], [radius * 0.35, radius, 0.42, 4], [0, Math.PI / 4, 0]);
+  roof.scale.z = 0.72;
+  const trim = box(parent, materials.gold, [0, y - 0.2, 0], [radius * 1.35, 0.07, radius * 0.96]);
+  trim.rotation.y = Math.PI / 4;
   for (const side of [-1, 1]) {
-    box(root, materials.pearl, [side * 0.61, 3.65, 0.66], [0.09, 1.05, 0.06]);
-    box(root, materials.brick, [side * 0.66, 4.3, 0], [0.28, 0.42, 1.55]);
+    sphere(parent, materials.gold, [side * radius * 0.67, y - 0.05, 0], [0.1, 0.13, 0.1], 7);
   }
-  cylinder(root, materials.pearl, [0, 3.68, 0.68], [0.34, 0.34, 0.05, 18], [Math.PI / 2, 0, 0]);
-  box(root, materials.ink, [0, 3.75, 0.716], [0.035, 0.22, 0.025]);
-  const clockHand = box(root, materials.ink, [0.07, 3.66, 0.716], [0.18, 0.035, 0.025]);
-  clockHand.rotation.z = -0.35;
-  cylinder(root, materials.kremlinGreen, [0, 4.95, 0], [0, 1.22, 1.8, 4], [0, Math.PI / 4, 0]);
-  const star = addMesh(root, new THREE.OctahedronGeometry(0.24), material(0xe8494f, { emissive: 0xb82135, emissiveIntensity: 0.5 }), [0, 6.03, 0]);
-  star.rotation.z = Math.PI / 4;
-  return root;
 }
 
-export function createKremlinWall() {
+export function createChineseLantern() {
   const root = new THREE.Group();
-  box(root, materials.brick, [0, 0.8, 0], [0.65, 1.6, 13.9]);
-  box(root, materials.brickDark, [0, 0.16, 0], [0.78, 0.3, 13.95]);
-  for (let z = -6.4; z <= 6.4; z += 1.28) {
-    box(root, materials.brick, [0, 1.78, z], [0.78, 0.45, 0.68]);
-  }
+  const redPaper = material(0xe84e43, { emissive: 0xc52e28, emissiveIntensity: 0.45 });
+  sphere(root, redPaper, [0, 0, 0], [0.28, 0.36, 0.28], 10);
+  cylinder(root, materials.gold, [0, 0.35, 0], [0.16, 0.16, 0.08, 10]);
+  cylinder(root, materials.gold, [0, -0.35, 0], [0.16, 0.16, 0.08, 10]);
+  cylinder(root, materials.gold, [0, -0.58, 0], [0.025, 0.025, 0.38, 6]);
   return root;
 }
 
-export function createSaintBasil() {
+export function createPagoda() {
   const root = new THREE.Group();
-  box(root, materials.brick, [0, 0.55, 0], [2.25, 1.1, 1.95]);
-  box(root, materials.pearl, [0, 0.95, 0], [2.35, 0.12, 2.05]);
-  const towers = [
-    [0, 0, 2.45, 0.62, materials.gold],
-    [-0.82, 0.16, 1.75, 0.5, materials.kremlinGreen],
-    [0.82, 0.16, 1.85, 0.5, materials.red],
-    [0, -0.65, 1.65, 0.46, materials.purple],
-  ];
-  for (const [x, z, height, radius, domeMaterial] of towers) {
-    cylinder(root, materials.brick, [x, height / 2 + 0.8, z], [radius * 0.7, radius * 0.82, height, 10]);
-    cylinder(root, materials.pearl, [x, height + 0.68, z], [radius * 0.9, radius * 0.9, 0.13, 12]);
-    const points = [
-      new THREE.Vector2(0.04, 0),
-      new THREE.Vector2(radius * 0.72, 0.08),
-      new THREE.Vector2(radius, 0.38),
-      new THREE.Vector2(radius * 0.83, 0.7),
-      new THREE.Vector2(radius * 0.35, 1.02),
-      new THREE.Vector2(0.025, 1.18),
-    ];
-    addMesh(root, new THREE.LatheGeometry(points, 14), domeMaterial, [x, height + 0.73, z]);
-    cylinder(root, materials.gold, [x, height + 2.01, z], [0, 0.05, 0.25, 6]);
+  box(root, materials.brickDark, [0, 0.15, 0], [2.7, 0.3, 2.25]);
+  for (let floor = 0; floor < 3; floor += 1) {
+    const y = 0.35 + floor * 1.15;
+    const width = 2.15 - floor * 0.35;
+    box(root, materials.pearl, [0, y + 0.38, 0], [width * 0.72, 0.78, width * 0.58]);
+    for (const x of [-width * 0.42, width * 0.42]) {
+      for (const z of [-width * 0.33, width * 0.33]) {
+        cylinder(root, materials.red, [x, y + 0.4, z], [0.08, 0.09, 0.85, 8]);
+      }
+    }
+    addPagodaRoof(root, y + 0.94, width * 0.78);
   }
-  box(root, materials.blue, [0, 0.48, 0.99], [0.48, 0.95, 0.06]);
+  cylinder(root, materials.gold, [0, 4.12, 0], [0, 0.11, 0.65, 8]);
   return root;
 }
 
-export function createMoscowBuilding(color, variant = 0) {
-  const root = createBuilding(color, variant);
-  const width = 3.4 + (variant % 2) * 0.8;
-  const height = 3.8 + (variant % 3) * 0.7;
-  box(root, materials.pearl, [0, height - 0.12, 1.47], [width + 0.08, 0.2, 0.16]);
-  for (const x of [-width / 2 + 0.18, width / 2 - 0.18]) {
-    cylinder(root, materials.pearl, [x, 1.55, 1.52], [0.08, 0.1, 3.1, 8]);
+export function createChineseWall() {
+  const root = new THREE.Group();
+  box(root, materials.brick, [0, 0.65, 0], [0.5, 1.3, 13.9]);
+  box(root, materials.kremlinGreen, [0, 1.38, 0], [0.72, 0.18, 13.95]);
+  for (let z = -6; z <= 6; z += 2.4) {
+    box(root, materials.brickDark, [0, 0.82, z], [0.62, 1.64, 0.42]);
+    sphere(root, materials.gold, [0, 1.72, z], [0.14, 0.14, 0.14], 7);
   }
+  return root;
+}
+
+export function createChineseGate() {
+  const root = new THREE.Group();
+  for (const side of [-1, 1]) {
+    cylinder(root, materials.red, [side * 3.25, 1.6, 0], [0.15, 0.19, 3.2, 10]);
+    cylinder(root, materials.gold, [side * 3.25, 0.15, 0], [0.28, 0.3, 0.3, 10]);
+    const lantern = createChineseLantern();
+    lantern.position.set(side * 1.7, 2.35, 0.1);
+    root.add(lantern);
+  }
+  box(root, materials.red, [0, 2.9, 0], [7.1, 0.22, 0.3]);
+  addPagodaRoof(root, 3.35, 4.25);
+  box(root, materials.gold, [0, 2.65, 0.2], [1.45, 0.66, 0.12]);
+  box(root, materials.brickDark, [0, 2.65, 0.27], [1.25, 0.48, 0.04]);
+  const emblem = addMesh(root, new THREE.OctahedronGeometry(0.18), materials.gold, [0, 2.65, 0.34]);
+  emblem.scale.y = 1.25;
+  return root;
+}
+
+export function createChineseBuilding(color, variant = 0) {
+  const root = new THREE.Group();
+  const wall = material(color);
+  const width = 3.4 + (variant % 2) * 0.5;
+  box(root, wall, [0, 1.35, 0], [width, 2.7, 2.4]);
+  for (const x of [-width / 2 + 0.12, width / 2 - 0.12]) {
+    cylinder(root, materials.red, [x, 1.4, 1.26], [0.09, 0.11, 2.8, 8]);
+  }
+  for (const x of [-0.85, 0.85]) {
+    box(root, materials.gold, [x, 1.55, 1.23], [0.82, 1, 0.08]);
+    box(root, glassMaterial, [x, 1.55, 1.29], [0.66, 0.84, 0.04]);
+    box(root, materials.red, [x, 1.55, 1.33], [0.05, 0.85, 0.03]);
+  }
+  box(root, materials.brickDark, [0, 0.72, 1.25], [0.65, 1.45, 0.08]);
+  addPagodaRoof(root, 3.05, width * 0.76);
   return root;
 }
 

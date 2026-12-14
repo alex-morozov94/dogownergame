@@ -318,7 +318,7 @@ h1 span {
 
 .level-select {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 9px;
   margin: 0 0 15px;
 }
@@ -363,9 +363,15 @@ h1 span {
   border-color: var(--ink);
 }
 
-.level-option.moscow-option.selected {
+.level-option.china-option.selected {
   color: #fff8e9;
   background: #a94f46;
+  border-color: var(--ink);
+}
+
+.level-option.tropics-option.selected {
+  color: #f4fff7;
+  background: #438d72;
   border-color: var(--ink);
 }
 
@@ -757,6 +763,29 @@ h1 span {
     padding: 24px 24px 21px;
   }
 
+  .level-select {
+    gap: 5px;
+  }
+
+  .level-option {
+    min-height: 58px;
+    padding: 6px 2px;
+  }
+
+  .level-option svg {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  .level-option strong {
+    font-size: 8.5px;
+  }
+
+  .level-option small {
+    display: none;
+  }
+
   h1 {
     font-size: clamp(50px, 16.5vw, 66px);
     letter-spacing: -3px;
@@ -888,7 +917,7 @@ h1 span {
   }
 
   .level-option strong {
-    font-size: 9px;
+    font-size: 8px;
   }
 
   .level-option small {

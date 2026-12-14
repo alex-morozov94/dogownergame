@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import {
   createBench,
+  createBeachUmbrella,
   createBuilding,
   createCloud,
-  createKremlinTower,
-  createKremlinWall,
+  createPagoda,
+  createChineseGate,
+  createChineseLantern,
+  createChineseWall,
   createLamp,
-  createMoscowBuilding,
-  createSaintBasil,
+  createPalmTree,
+  createChineseBuilding,
   createSign,
   createSnowdrift,
   createSnowman,
@@ -33,6 +36,7 @@ export class World {
     this.clouds = [];
     this.lamps = [];
     this.nightLights = [];
+    this.chinaGates = [];
     this.group = new THREE.Group();
     scene.add(this.group);
 
@@ -65,6 +69,23 @@ export class World {
       scene.add(curb);
     }
 
+    this.tropicalWater = new THREE.Group();
+    const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x3ca6b7, roughness: 0.3, metalness: 0.05 });
+    const foamMaterial = new THREE.MeshBasicMaterial({ color: 0xd8ffff, transparent: true, opacity: 0.75 });
+    for (const side of [-1, 1]) {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(32, 240), waterMaterial);
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(side * 24, -0.07, -85);
+      water.receiveShadow = true;
+      this.tropicalWater.add(water);
+      const foam = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 240), foamMaterial);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(side * 8.05, -0.055, -85);
+      this.tropicalWater.add(foam);
+    }
+    this.tropicalWater.visible = false;
+    scene.add(this.tropicalWater);
+
     const slabGeometry = new THREE.BoxGeometry(7.98, 0.018, 13.88);
     const seamGeometry = new THREE.BoxGeometry(8.02, 0.02, 0.045);
     const flowerMaterials = [0xffe064, 0xffffff, 0xf58a8a].map(color => new THREE.MeshStandardMaterial({ color, flatShading: true }));
@@ -78,12 +99,14 @@ export class World {
       const chunk = new THREE.Group();
       const summer = new THREE.Group();
       const winter = new THREE.Group();
-      const moscow = new THREE.Group();
+      const china = new THREE.Group();
+      const tropics = new THREE.Group();
       chunk.position.z = 16 - i * this.chunkLength;
-      chunk.add(summer, winter, moscow);
+      chunk.add(summer, winter, china, tropics);
       chunk.userData.summer = summer;
       chunk.userData.winter = winter;
-      chunk.userData.moscow = moscow;
+      chunk.userData.china = china;
+      chunk.userData.tropics = tropics;
       this.group.add(chunk);
       this.chunks.push(chunk);
 
@@ -98,7 +121,8 @@ export class World {
 
       this.buildSummerChunk(summer, i, seededRandom(9137 + i * 101), flowerGeometry, flowerMaterials, houseColors);
       this.buildWinterChunk(winter, i, seededRandom(5723 + i * 137), winterHouseColors, iceGeometry, iceMaterial);
-      this.buildMoscowChunk(moscow, i, seededRandom(7301 + i * 173));
+      this.buildChinaChunk(china, i, seededRandom(7301 + i * 173));
+      this.buildTropicsChunk(tropics, i, seededRandom(3907 + i * 191));
     }
 
     for (let i = 0; i < 7; i += 1) {
@@ -131,7 +155,7 @@ export class World {
       if (i % 3 === 1) {
         const lamp = createLamp();
         lamp.position.set(side * 4.85, 0, -3.5);
-        const light = new THREE.PointLight(0xffc873, 24, 14, 1.8);
+        const light = new THREE.PointLight(0xffc873, 9, 9, 1.8);
         light.position.set(0, 2.85, 0);
         light.visible = false;
         lamp.add(light);
@@ -223,59 +247,97 @@ export class World {
     }
   }
 
-  buildMoscowChunk(group, i, random) {
-    const cobbleMaterial = new THREE.MeshStandardMaterial({ color: 0x6f554f, roughness: 1 });
-    const longLine = new THREE.BoxGeometry(0.025, 0.015, 13.8);
-    const crossLine = new THREE.BoxGeometry(7.9, 0.015, 0.025);
+  buildChinaChunk(group, i, random) {
+    const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x8a7967, roughness: 1 });
+    const longLine = new THREE.BoxGeometry(0.02, 0.012, 13.8);
+    const crossLine = new THREE.BoxGeometry(7.9, 0.012, 0.02);
     for (const x of [-2.8, -1.4, 0, 1.4, 2.8]) {
-      const line = new THREE.Mesh(longLine, cobbleMaterial);
+      const line = new THREE.Mesh(longLine, stoneMaterial);
       line.position.set(x, 0.012, 0);
       group.add(line);
     }
     for (const z of [-4.6, 0, 4.6]) {
-      const line = new THREE.Mesh(crossLine, cobbleMaterial);
+      const line = new THREE.Mesh(crossLine, stoneMaterial);
       line.position.set(0, 0.012, z);
       group.add(line);
     }
 
     for (const side of [-1, 1]) {
-      const wall = createKremlinWall();
-      wall.position.set(side * 7.7, 0, 0);
+      const wall = createChineseWall();
+      wall.position.set(side * 8.1, 0, 0);
       group.add(wall);
 
       if (i % 2 === 0) {
-        const colors = [0xd6a17e, 0xc98d7f, 0xd3ba93, 0xb98d91];
-        const building = createMoscowBuilding(colors[(i + (side > 0 ? 1 : 0)) % colors.length], i);
-        building.position.set(side * (11.2 + random() * 1.6), -0.1, -2 + random() * 4);
+        const colors = [0xe0c49c, 0xd7a88a, 0xd9cdb0, 0xc6a9a0];
+        const building = createChineseBuilding(colors[(i + (side > 0 ? 1 : 0)) % colors.length], i);
+        building.position.set(side * (11 + random() * 1.4), -0.1, -2 + random() * 4);
         building.rotation.y = side * -0.08;
         group.add(building);
       }
 
-      if (i % 3 === 1) {
-        const tower = createKremlinTower();
-        tower.position.set(side * 7.7, 0, -3.5);
-        tower.scale.setScalar(0.9);
-        group.add(tower);
+      if (i % 3 === 1 && side === (i % 2 ? 1 : -1)) {
+        const pagoda = createPagoda();
+        pagoda.position.set(side * 6.6, 0, -3.5);
+        pagoda.scale.setScalar(0.95);
+        group.add(pagoda);
       }
 
-      if (i % 3 === 0) {
-        const lamp = createLamp();
-        lamp.position.set(side * 5.15, 0, 2.5);
-        group.add(lamp);
+      if (i % 2 === 1) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x6a4435, flatShading: true }));
+        post.position.set(side * 4.85, 1.25, 2.5);
+        post.castShadow = true;
+        group.add(post);
+        const lantern = createChineseLantern();
+        lantern.position.set(side * 4.85, 2.35, 2.5);
+        group.add(lantern);
       }
     }
 
     if (i === 2 || i === 7) {
-      const cathedral = createSaintBasil();
-      cathedral.position.set(i === 2 ? 8.9 : -8.9, 0, -2.5);
-      cathedral.scale.setScalar(1.15);
-      group.add(cathedral);
+      const gate = createChineseGate();
+      gate.position.set(0, 0, -4.5);
+      gate.scale.setScalar(0.9);
+      group.add(gate);
+      this.chinaGates.push({ gate, chunk: group.parent });
     }
 
     if (i === 3 || i === 8) {
-      const sign = createSign(i === 3 ? 'МОСКВА\nДОРОГО БОГАТО' : 'КРЕМЛЬ\nНЕ ЖДЁТ!');
+      const sign = createSign(i === 3 ? 'КИТАЙ\nФОНАРИ И ЧАЙ' : 'ПАГОДЫ\nНЕ ЖДУТ!');
       sign.position.set(i === 3 ? 5.65 : -5.65, 0, -4);
       sign.rotation.y = i === 3 ? -0.18 : 0.18;
+      sign.scale.setScalar(0.8);
+      group.add(sign);
+    }
+  }
+
+  buildTropicsChunk(group, i, random) {
+    const shellGeometry = new THREE.SphereGeometry(0.09, 7, 5);
+    const shellMaterials = [0xfff0d2, 0xf49b8d, 0xffffff].map(color => new THREE.MeshStandardMaterial({ color, flatShading: true }));
+    for (const side of [-1, 1]) {
+      const palm = createPalmTree(i + (side > 0 ? 1 : 0));
+      palm.position.set(side * (5.6 + random() * 1.5), 0, (random() - 0.5) * 9);
+      palm.scale.setScalar(0.85 + random() * 0.35);
+      group.add(palm);
+
+      if (i % 3 === 1 && side === (i % 2 ? 1 : -1)) {
+        const umbrella = createBeachUmbrella(i);
+        umbrella.position.set(side * 5.15, 0, 2.3);
+        umbrella.scale.setScalar(0.85);
+        group.add(umbrella);
+      }
+
+      for (let shellIndex = 0; shellIndex < 4; shellIndex += 1) {
+        const shell = new THREE.Mesh(shellGeometry, shellMaterials[(i + shellIndex) % shellMaterials.length]);
+        shell.position.set(side * (4.5 + random() * 3), 0.035, (random() - 0.5) * 12);
+        shell.scale.set(1.2, 0.35, 0.9);
+        group.add(shell);
+      }
+    }
+
+    if (i === 2 || i === 7) {
+      const sign = createSign(i === 2 ? 'ОСТОРОЖНО\nЗЛЫЕ КРАБЫ!' : 'КОКОСЫ\nПАДАЮТ!');
+      sign.position.set(i === 2 ? 5.35 : -5.35, 0, -4);
+      sign.rotation.y = i === 2 ? -0.18 : 0.18;
       sign.scale.setScalar(0.8);
       group.add(sign);
     }
@@ -285,12 +347,14 @@ export class World {
     this.level = level;
     const winter = level === 'winter';
     const night = level === 'night';
-    const moscow = level === 'moscow';
+    const china = level === 'china';
+    const tropics = level === 'tropics';
     const palettes = {
       summer: [0x83bd72, 0xe8c99e, 0xffe5b9, 0xcfae88, 0xe9cda5, 0xe5c69c],
       winter: [0xe7f1f4, 0xaacbd5, 0xf4fbff, 0x88adba, 0xb8d4dc, 0xc2dbe2],
-      night: [0x263c43, 0x4e6370, 0x82949e, 0x334955, 0x536b78, 0x5d717d],
-      moscow: [0x8b7169, 0x9d7b70, 0xc9b8a5, 0x6f554f, 0xa98779, 0x9f7c70],
+      night: [0x0b171c, 0x182630, 0x35444e, 0x111c24, 0x1b2933, 0x1e2d37],
+      china: [0x668568, 0xb7a687, 0xe3d4b4, 0x8a7967, 0xc2b394, 0xbbaa8c],
+      tropics: [0xe5c486, 0xe9ca91, 0xffe4ae, 0xc5a472, 0xebcf98, 0xe5c48b],
     };
     const [grass, path, curb, seam, slab, alternateSlab] = palettes[level] || palettes.summer;
     this.groundMaterials.grass.color.setHex(grass);
@@ -302,10 +366,12 @@ export class World {
     this.groundMaterials.slabs[1].color.setHex(alternateSlab);
     for (const material of this.groundMaterials.slabs) material.roughness = winter ? 0.58 : night ? 0.82 : 1;
     for (const chunk of this.chunks) {
-      chunk.userData.summer.visible = !winter && !moscow;
+      chunk.userData.summer.visible = !winter && !china && !tropics;
       chunk.userData.winter.visible = winter;
-      chunk.userData.moscow.visible = moscow;
+      chunk.userData.china.visible = china;
+      chunk.userData.tropics.visible = tropics;
     }
+    this.tropicalWater.visible = tropics;
     for (const light of this.nightLights) light.visible = night;
     for (const lamp of this.lamps) lamp.userData.bulbMaterial.emissiveIntensity = night ? 2.4 : 0.05;
   }
@@ -314,6 +380,9 @@ export class World {
     for (const chunk of this.chunks) {
       chunk.position.z += speed * delta;
       if (chunk.position.z > 30) chunk.position.z -= this.chunkLength * this.chunkCount;
+    }
+    for (const { gate, chunk } of this.chinaGates) {
+      gate.visible = chunk.position.z + gate.position.z < -8;
     }
     for (let i = 0; i < this.clouds.length; i += 1) {
       const cloud = this.clouds[i];
