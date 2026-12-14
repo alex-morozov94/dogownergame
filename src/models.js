@@ -436,6 +436,85 @@ export function createDiscoDancer() {
   return root;
 }
 
+export function createKnight() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const steel = material(0xaebfca, { metalness: 0.35, roughness: 0.45 });
+  const steelDark = material(0x637789, { metalness: 0.3, roughness: 0.5 });
+  root.add(body);
+  const leftLeg = makeLimb(body, steelDark, [-0.2, 0.88, 0], 0.64, 0.14);
+  const rightLeg = makeLimb(body, steelDark, [0.2, 0.88, 0], 0.64, 0.14);
+  for (const leg of [leftLeg, rightLeg]) box(leg, steel, [0, -0.68, 0.08], [0.31, 0.2, 0.4]);
+  addMesh(body, new THREE.CapsuleGeometry(0.38, 0.45, 4, 9), steel, [0, 1.34, 0]);
+  box(body, materials.red, [0, 1.02, 0.36], [0.38, 0.55, 0.035]);
+  const leftArm = makeLimb(body, steel, [-0.45, 1.56, 0], 0.55, 0.13);
+  const rightArm = makeLimb(body, steel, [0.45, 1.56, 0], 0.55, 0.13);
+  sphere(leftArm, steelDark, [0, -0.6, 0], [0.13, 0.13, 0.13], 8);
+  sphere(rightArm, steelDark, [0, -0.6, 0], [0.13, 0.13, 0.13], 8);
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.97, 0);
+  body.add(head);
+  sphere(head, steel, [0, 0, 0], [0.35, 0.37, 0.32], 10);
+  box(head, materials.ink, [0, 0.03, 0.31], [0.58, 0.12, 0.04]);
+  for (const side of [-1, 1]) sphere(head, materials.white, [side * 0.13, 0.035, 0.335], [0.05, 0.025, 0.018], 7);
+  box(head, steelDark, [0, -0.18, 0.3], [0.12, 0.22, 0.07]);
+  sphere(head, materials.red, [0, 0.48, -0.03], [0.11, 0.32, 0.16], 8);
+
+  const shield = new THREE.Group();
+  shield.position.set(-0.57, 1.1, 0.3);
+  body.add(shield);
+  box(shield, materials.blue, [0, 0, 0], [0.55, 0.72, 0.12]);
+  box(shield, materials.gold, [0, 0, 0.07], [0.09, 0.62, 0.03]);
+  box(shield, materials.gold, [0, 0.08, 0.07], [0.48, 0.09, 0.03]);
+  const sword = new THREE.Group();
+  sword.position.set(0.62, 0.94, 0.27);
+  body.add(sword);
+  box(sword, steel, [0, 0.32, 0], [0.08, 0.72, 0.04]);
+  box(sword, materials.gold, [0, -0.07, 0], [0.35, 0.07, 0.08]);
+  cylinder(sword, materials.brownDark, [0, -0.23, 0], [0.05, 0.05, 0.28, 7]);
+
+  root.userData = { body, head, leftArm, rightArm, leftLeg, rightLeg, shield, sword };
+  return root;
+}
+
+export function createZombie() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const skin = material(0x83a86c);
+  const sick = material(0x536f50);
+  root.add(body);
+  const leftLeg = makeLimb(body, materials.denim, [-0.19, 0.85, 0], 0.62, 0.13);
+  const rightLeg = makeLimb(body, materials.denim, [0.19, 0.85, 0], 0.62, 0.13);
+  for (const leg of [leftLeg, rightLeg]) box(leg, materials.brownDark, [0, -0.65, 0.08], [0.28, 0.16, 0.4]);
+  addMesh(body, new THREE.CapsuleGeometry(0.34, 0.42, 4, 8), materials.purpleDark, [0, 1.25, 0]);
+  box(body, sick, [0.19, 1.12, 0.31], [0.18, 0.25, 0.04]);
+  box(body, materials.purple, [-0.2, 0.9, 0.3], [0.18, 0.16, 0.04]);
+  const leftArm = makeLimb(body, materials.purpleDark, [-0.4, 1.48, 0], 0.48, 0.11);
+  const rightArm = makeLimb(body, materials.purpleDark, [0.4, 1.48, 0], 0.48, 0.11);
+  sphere(leftArm, skin, [0, -0.54, 0], [0.12, 0.12, 0.12], 8);
+  sphere(rightArm, skin, [0, -0.54, 0], [0.12, 0.12, 0.12], 8);
+  leftArm.rotation.x = -1.45;
+  rightArm.rotation.x = -1.45;
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.85, 0.04);
+  body.add(head);
+  sphere(head, skin, [0, 0, 0], [0.33, 0.36, 0.3], 10);
+  for (const side of [-1, 1]) {
+    sphere(head, materials.gold, [side * 0.12, 0.05 + (side > 0 ? 0.04 : 0), 0.28], [0.075, 0.075, 0.035], 8);
+    sphere(head, materials.ink, [side * 0.12, 0.05 + (side > 0 ? 0.04 : 0), 0.315], [0.03, 0.04, 0.02], 7);
+  }
+  sphere(head, sick, [0, -0.06, 0.3], [0.065, 0.08, 0.065], 8);
+  const mouth = box(head, materials.ink, [0, -0.18, 0.28], [0.18, 0.09, 0.035]);
+  mouth.rotation.z = -0.14;
+  box(head, materials.white, [-0.04, -0.18, 0.305], [0.035, 0.08, 0.02]);
+  sphere(head, materials.brownDark, [-0.13, 0.3, -0.06], [0.23, 0.12, 0.2], 8);
+
+  root.userData = { body, head, leftArm, rightArm, leftLeg, rightLeg };
+  return root;
+}
+
 export function createFlashlight() {
   const root = new THREE.Group();
   cylinder(root, materials.ink, [0, 0, 0], [0.09, 0.09, 0.34, 10], [Math.PI / 2, 0, 0]);
@@ -795,6 +874,107 @@ export function createNeonGate() {
     box(root, side > 0 ? cyan : pink, [side * 4.55, 1.8, 0.11], [0.07, 3.5, 0.05]);
   }
   box(root, cyan, [0, 3.65, 0], [9.2, 0.08, 0.12]);
+  return root;
+}
+
+export function createCastleTower() {
+  const root = new THREE.Group();
+  const stone = material(0x9a9a91);
+  cylinder(root, stone, [0, 1.65, 0], [1.05, 1.18, 3.3, 10]);
+  cylinder(root, materials.brickDark, [0, 3.25, 0], [1.2, 1.2, 0.18, 10]);
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2;
+    box(root, stone, [Math.sin(angle) * 0.95, 3.55, Math.cos(angle) * 0.95], [0.42, 0.55, 0.42]);
+  }
+  for (const y of [1.1, 2.15]) box(root, materials.ink, [0, y, 1.08], [0.16, 0.48, 0.035]);
+  box(root, materials.red, [0, 2.8, 1.13], [0.65, 0.8, 0.04]);
+  addMesh(root, new THREE.OctahedronGeometry(0.12), materials.gold, [0, 2.8, 1.18]);
+  return root;
+}
+
+export function createCastleWall() {
+  const root = new THREE.Group();
+  const stone = material(0x8c918c);
+  box(root, stone, [0, 0.75, 0], [0.65, 1.5, 13.9]);
+  for (let z = -6.3; z <= 6.3; z += 1.4) box(root, stone, [0, 1.7, z], [0.78, 0.48, 0.72]);
+  return root;
+}
+
+export function createMedievalHouse(variant = 0) {
+  const root = createBuilding(variant % 2 ? 0xe0c49e : 0xd2b68f, variant);
+  for (const x of [-1.35, 0, 1.35]) box(root, materials.brownDark, [x, 1.55, 1.54], [0.09, 3.05, 0.06]);
+  for (const y of [0.75, 2.05]) box(root, materials.brownDark, [0, y, 1.54], [3.3, 0.09, 0.06]);
+  return root;
+}
+
+export function createRuinedBuilding(variant = 0) {
+  const root = new THREE.Group();
+  const concrete = material(variant % 2 ? 0x5d6863 : 0x6c6b63);
+  const height = 3.5 + (variant % 3) * 0.55;
+  box(root, concrete, [0, height / 2, 0], [3.5, height, 2.6]);
+  for (const [x, y, width] of [[-1.2, height + 0.3, 0.8], [0.2, height + 0.1, 1.4], [1.35, height + 0.45, 0.55]]) {
+    const fragment = box(root, concrete, [x, y, 0], [width, 0.7, 2.6]);
+    fragment.rotation.z = x * 0.025;
+  }
+  for (const x of [-0.9, 0.9]) {
+    for (const y of [1.1, 2.3, 3.4]) {
+      if (y > height - 0.25) continue;
+      box(root, materials.ink, [x, y, 1.33], [0.75, 0.72, 0.05]);
+      if (variant % 2 && y < 2) box(root, materials.red, [x, y, 1.37], [0.06, 0.6, 0.025]);
+    }
+  }
+  return root;
+}
+
+export function createWreckedCar() {
+  const root = new THREE.Group();
+  const rust = material(0x925345);
+  box(root, rust, [0, 0.45, 0], [1.45, 0.5, 2.5]);
+  const cabin = box(root, rust, [0, 0.9, -0.15], [1.25, 0.65, 1.35]);
+  cabin.rotation.z = 0.06;
+  box(root, materials.ink, [0, 0.95, 0.55], [1.05, 0.45, 0.04]);
+  for (const x of [-0.76, 0.76]) {
+    for (const z of [-0.75, 0.75]) cylinder(root, materials.ink, [x, 0.3, z], [0.28, 0.28, 0.16, 10], [0, 0, Math.PI / 2]);
+  }
+  return root;
+}
+
+export function createBigBen() {
+  const root = new THREE.Group();
+  const stone = material(0xd0b078);
+  box(root, stone, [0, 2.4, 0], [1.55, 4.8, 1.55]);
+  for (const side of [-1, 1]) box(root, materials.brownLight, [side * 0.58, 2.35, 0.79], [0.12, 4.4, 0.05]);
+  box(root, materials.brownLight, [0, 4.15, 0], [1.85, 0.25, 1.85]);
+  cylinder(root, materials.white, [0, 4.65, 0.81], [0.53, 0.53, 0.05, 18], [Math.PI / 2, 0, 0]);
+  box(root, materials.ink, [0, 4.76, 0.85], [0.04, 0.3, 0.025]);
+  const hand = box(root, materials.ink, [0.12, 4.63, 0.85], [0.28, 0.04, 0.025]);
+  hand.rotation.z = -0.35;
+  cylinder(root, materials.kremlinGreen, [0, 5.45, 0], [0, 1.1, 1.35, 4], [0, Math.PI / 4, 0]);
+  cylinder(root, materials.gold, [0, 6.3, 0], [0, 0.07, 0.5, 7]);
+  return root;
+}
+
+export function createPhoneBooth() {
+  const root = new THREE.Group();
+  box(root, materials.red, [0, 1.05, 0], [1.05, 2.1, 1]);
+  box(root, glassMaterial, [0, 1.05, 0.515], [0.75, 1.25, 0.04]);
+  for (const x of [-0.39, 0, 0.39]) box(root, materials.red, [x, 1.05, 0.55], [0.055, 1.35, 0.05]);
+  for (const y of [0.65, 1.1, 1.55]) box(root, materials.red, [0, y, 0.55], [0.82, 0.055, 0.05]);
+  const sign = addMesh(root, new THREE.PlaneGeometry(0.85, 0.35), new THREE.MeshBasicMaterial({ map: getSignTexture('PHONE') }), [0, 1.9, 0.56]);
+  sign.castShadow = false;
+  return root;
+}
+
+export function createRedBus() {
+  const root = new THREE.Group();
+  box(root, materials.red, [0, 1.05, 0], [1.55, 1.95, 2.8]);
+  box(root, materials.red, [0, 2.1, 0], [1.6, 0.18, 2.85]);
+  for (const y of [1.05, 1.7]) box(root, glassMaterial, [0, y, 1.425], [1.25, 0.46, 0.04]);
+  for (const side of [-1, 1]) {
+    for (const z of [-0.85, 0, 0.85]) box(root, glassMaterial, [side * 0.785, 1.55, z], [0.04, 0.85, 0.62]);
+    for (const z of [-0.82, 0.82]) cylinder(root, materials.ink, [side * 0.8, 0.37, z], [0.32, 0.32, 0.16, 10], [0, 0, Math.PI / 2]);
+  }
+  box(root, materials.gold, [0, 0.58, 1.44], [0.65, 0.15, 0.04]);
   return root;
 }
 

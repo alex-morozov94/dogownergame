@@ -5,7 +5,8 @@ import { World } from './world.js';
 import { Snowfall } from './winter.js';
 import { NightAtmosphere } from './night.js';
 import { NeonAtmosphere } from './neon.js';
-import { createBone, createCowboy, createCrab, createDiscoDancer, createDog, createFlashlight, createGranny, createHero, createPoop, setModelTheme } from './models.js';
+import { Rainfall } from './london.js';
+import { createBone, createCowboy, createCrab, createDiscoDancer, createDog, createFlashlight, createGranny, createHero, createKnight, createPoop, createZombie, setModelTheme } from './models.js';
 
 const $ = id => document.getElementById(id);
 const ui = {
@@ -81,6 +82,24 @@ const LEVELS = {
     sticker: 'ТАНЦУЙ И БЕГИ!', sky: 0x18122e, fog: 0x18122e, near: 45, far: 125,
     hemiSky: 0x8b76c7, hemiGround: 0x181a32, hemiPower: 1.15, sunColor: 0xff8dcf, sunPower: 1.5,
   },
+  medieval: {
+    short: 'СРЕДНЕВЕКОВЬЕ', eyebrow: 'РЫЦАРСКИЙ 3D-РАННЕР',
+    story: 'Замки, каменные стены и рыцари в доспехах. Мечи и щиты настроены очень серьёзно!',
+    sticker: 'ЩИТЫ ВВЕРХ!', sky: 0x9bb6c5, fog: 0x9bb6c5, near: 46, far: 124,
+    hemiSky: 0xe1eff1, hemiGround: 0x617154, hemiPower: 1.9, sunColor: 0xffe2b5, sunPower: 2.4,
+  },
+  zombie: {
+    short: 'ЗОМБИ', eyebrow: 'ЗОМБИ 3D-РАННЕР',
+    story: 'Руины, брошенные машины и зелёный туман. Вместо бабулек — очень голодные зомби!',
+    sticker: 'НЕ ДАЙСЯ УКУСИТЬ!', sky: 0x6c8174, fog: 0x6c8174, near: 36, far: 105,
+    hemiSky: 0x9dbb9a, hemiGround: 0x27352c, hemiPower: 1.1, sunColor: 0xb7c68c, sunPower: 1.2,
+  },
+  london: {
+    short: 'ЛОНДОН', eyebrow: 'ЛОНДОНСКИЙ 3D-РАННЕР',
+    story: 'Биг-Бен, красные автобусы, телефонные будки и дождь. Бабульки всё равно следят за порядком!',
+    sticker: 'ЧАЙ ПОТОМ!', sky: 0x8da5b4, fog: 0x8da5b4, near: 44, far: 118,
+    hemiSky: 0xd5e5ee, hemiGround: 0x526268, hemiPower: 1.7, sunColor: 0xc4d4e5, sunPower: 1.6,
+  },
 };
 const audio = new GameAudio();
 let renderer;
@@ -130,6 +149,7 @@ const world = new World(scene);
 const snowfall = new Snowfall(scene);
 const nightAtmosphere = new NightAtmosphere(scene);
 const neonAtmosphere = new NeonAtmosphere(scene);
+const rainfall = new Rainfall(scene);
 const hero = createHero();
 hero.position.set(0, 0, PLAYER_Z);
 scene.add(hero);
@@ -208,6 +228,9 @@ function recordKey(level) {
   if (level === 'tropics') return 'popadalovo-best-tropics';
   if (level === 'wildwest') return 'popadalovo-best-wildwest';
   if (level === 'neon') return 'popadalovo-best-neon';
+  if (level === 'medieval') return 'popadalovo-best-medieval';
+  if (level === 'zombie') return 'popadalovo-best-zombie';
+  if (level === 'london') return 'popadalovo-best-london';
   return 'popadalovo-best';
 }
 
@@ -238,6 +261,7 @@ function selectLevel(level) {
   snowfall.setVisible(winter);
   nightAtmosphere.setVisible(night);
   neonAtmosphere.setVisible(selectedLevel === 'neon');
+  rainfall.setVisible(selectedLevel === 'london');
   for (const object of nightGear) object.visible = night;
   scene.background.setHex(theme.sky);
   scene.fog.color.setHex(theme.fog);
@@ -255,7 +279,8 @@ function selectLevel(level) {
   ui.menuStory.textContent = theme.story;
   ui.menuSticker.textContent = theme.sticker;
   document.querySelector('.enemy-list span:nth-child(2)').textContent = selectedLevel === 'tropics' ? 'ЗЛЫЕ КРАБЫ' : 'ЗЛЫЕ ПСЫ';
-  document.querySelector('.enemy-list span:nth-child(3)').textContent = selectedLevel === 'wildwest' ? 'КОВБОИ' : selectedLevel === 'neon' ? 'ДИСКО-ТАНЦОРЫ' : 'БАБУЛЬКИ';
+  const thirdEnemy = { wildwest: 'КОВБОИ', neon: 'ДИСКО-ТАНЦОРЫ', medieval: 'РЫЦАРИ', zombie: 'ЗОМБИ' }[selectedLevel] || 'БАБУЛЬКИ';
+  document.querySelector('.enemy-list span:nth-child(3)').textContent = thirdEnemy;
   document.querySelectorAll('.level-option').forEach(button => {
     const selected = button.dataset.level === selectedLevel;
     button.classList.toggle('selected', selected);
@@ -363,6 +388,9 @@ function startGame() {
     tropics: 'Берегись крабов! ',
     wildwest: 'Берегись лассо! ',
     neon: 'Диско не остановить! ',
+    medieval: 'Рыцари уже на посту! ',
+    zombie: 'Зомби уже близко! ',
+    london: 'Дождь и бабульки! ',
   };
   showToast(`${levelHints[selectedLevel] || ''}${instructions}`, 3.2);
 }
@@ -417,6 +445,8 @@ function spawnObstacle(kind, lane, z) {
     tropics: { dog: 'crab' },
     wildwest: { granny: 'cowboy' },
     neon: { granny: 'disco' },
+    medieval: { granny: 'knight' },
+    zombie: { granny: 'zombie' },
   };
   const enemyKind = replacements[selectedLevel]?.[kind] || kind;
   const luxury = selectedLevel === 'china';
@@ -427,6 +457,8 @@ function spawnObstacle(kind, lane, z) {
     case 'crab': group = createCrab(); break;
     case 'cowboy': group = createCowboy(); break;
     case 'disco': group = createDiscoDancer(); break;
+    case 'knight': group = createKnight(); break;
+    case 'zombie': group = createZombie(); break;
     default: group = createGranny({ luxury, chinese: selectedLevel === 'china' });
   }
   group.position.set(LANES[lane], 0, z);
@@ -504,7 +536,7 @@ function crash(kind) {
   audio.crash(kind);
   if (navigator.vibrate) navigator.vibrate(70);
 
-  const colors = { poop: 0x75402b, dog: 0x596572, crab: 0xe66a45, cowboy: 0x9a633f, disco: 0xe45b9f, granny: 0x8b67a5 };
+  const colors = { poop: 0x75402b, dog: 0x596572, crab: 0xe66a45, cowboy: 0x9a633f, disco: 0xe45b9f, knight: 0xaebfca, zombie: 0x83a86c, granny: 0x8b67a5 };
   const color = colors[kind];
   spawnBurst(new THREE.Vector3(hero.position.x, 0.8 + jumpHeight, PLAYER_Z), color, 15, 4.5);
 
@@ -525,6 +557,8 @@ function crash(kind) {
     crab: ['КРАБОВАЯ ОПАСНОСТЬ', 'Злой краб щипнул за пятки. Клешни оказались быстрее.'],
     cowboy: ['ВОТ И ПРИЕХАЛИ, КОВБОЙ', 'Лассо оказалось быстрее кроссовок. Пыльный финал.'],
     disco: ['ДИСКО-КАТАСТРОФА', 'Танцор поймал тебя в ритме. Восьмидесятые не прощают.'],
+    knight: ['РЫЦАРСКИЙ ФИНИШ', 'Щит был крепким, а меч очень убедительным.'],
+    zombie: ['ВОТ И АПОКАЛИПСИС', 'Зомби догнал. Пёсик требует другого хозяина.'],
     granny: ['БАБУЛЬКА-2000', 'Бабулька оказалась быстрее. И значительно строже.'],
   };
   ui.crashLabel.textContent = messages[kind][0];
@@ -626,6 +660,21 @@ function updateObstacles(delta) {
       parts.leftLeg.rotation.x = Math.sin(obstacle.phase * 0.7) * 0.4;
       parts.rightLeg.rotation.x = -Math.sin(obstacle.phase * 0.7) * 0.4;
       parts.head.rotation.z = Math.sin(obstacle.phase) * 0.1;
+    } else if (kind === 'knight') {
+      const parts = group.userData;
+      parts.body.rotation.z = Math.sin(obstacle.phase * 0.55) * 0.045;
+      parts.leftLeg.rotation.x = Math.sin(obstacle.phase * 0.6) * 0.4;
+      parts.rightLeg.rotation.x = -Math.sin(obstacle.phase * 0.6) * 0.4;
+      parts.sword.rotation.z = -0.25 + Math.sin(obstacle.phase * 0.7) * 0.35;
+      parts.shield.rotation.y = Math.sin(obstacle.phase * 0.6) * 0.2;
+    } else if (kind === 'zombie') {
+      const parts = group.userData;
+      parts.body.rotation.z = Math.sin(obstacle.phase * 0.5) * 0.12;
+      parts.head.rotation.z = -0.15 + Math.sin(obstacle.phase * 0.5) * 0.1;
+      parts.leftArm.rotation.x = -1.45 + Math.sin(obstacle.phase * 0.6) * 0.12;
+      parts.rightArm.rotation.x = -1.45 - Math.sin(obstacle.phase * 0.6) * 0.12;
+      parts.leftLeg.rotation.x = Math.sin(obstacle.phase * 0.45) * 0.35;
+      parts.rightLeg.rotation.x = -Math.sin(obstacle.phase * 0.45) * 0.35;
     } else {
       const parts = group.userData;
       parts.body.rotation.z = Math.sin(obstacle.phase * 0.55) * 0.065;
@@ -643,6 +692,8 @@ function updateObstacles(delta) {
         crab: 'Злой краб! Прыгай или меняй полосу!',
         cowboy: 'Ковбой с лассо! Меняй полосу!',
         disco: 'Диско-танцор! Не врезайся в ритм!',
+        knight: 'Рыцарь с мечом! Меняй полосу!',
+        zombie: 'Зомби! Не дай себя укусить!',
         granny: 'Бабулька! Скорее в другую полосу!',
       };
       showToast(warnings[kind], 2.6);
@@ -650,7 +701,7 @@ function updateObstacles(delta) {
 
     const zDistance = Math.abs(group.position.z - PLAYER_Z);
     const xDistance = Math.abs(group.position.x - hero.position.x);
-    if (zDistance < 0.78 && xDistance < (['granny', 'crab', 'cowboy', 'disco'].includes(kind) ? 0.82 : 0.72)) {
+    if (zDistance < 0.78 && xDistance < (['granny', 'crab', 'cowboy', 'disco', 'knight', 'zombie'].includes(kind) ? 0.82 : 0.72)) {
       const clearance = { poop: 0.55, dog: 1.05, crab: 0.65 }[kind] ?? 2.4;
       if (jumpHeight < clearance) {
         crash(kind);
@@ -791,6 +842,7 @@ function animate() {
 
   if (state !== 'paused') {
     snowfall.update(delta, speed);
+    rainfall.update(delta, speed);
     updateParticles(delta);
   }
   updateCamera(delta);

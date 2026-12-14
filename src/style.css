@@ -318,7 +318,7 @@ h1 span {
 
 .level-select {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 9px;
   margin: 0 0 15px;
 }
@@ -386,6 +386,24 @@ h1 span {
   background: #793d91;
   border-color: #ff4ea5;
   box-shadow: 0 3px 0 rgba(59, 232, 239, 0.4);
+}
+
+.level-option.medieval-option.selected {
+  color: #f5fbff;
+  background: #60788a;
+  border-color: var(--ink);
+}
+
+.level-option.zombie-option.selected {
+  color: #f1ffe4;
+  background: #58724e;
+  border-color: var(--ink);
+}
+
+.level-option.london-option.selected {
+  color: #fff5f0;
+  background: #9c4948;
+  border-color: var(--ink);
 }
 
 .level-option svg {
