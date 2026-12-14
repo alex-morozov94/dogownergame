@@ -88,6 +88,7 @@
               <span><strong>ЛОНДОН</strong><small>Дождь</small></span>
             </button>
           </div>
+          <div class="chain-legend"><span>900 / 1900 / 3000 м</span><small>1 звезда открывает следующий район</small></div>
           <button id="start-button" class="primary-button" type="button">
             <span>ПОБЕЖАЛИ!</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -119,12 +120,17 @@
           <div id="crash-label" class="eyebrow">ВОТ ЭТО ПОПАДАЛОВО</div>
           <h2 id="gameover-title">НЕ УБЕЖАЛ!</h2>
           <p id="crash-message" class="crash-message">Кроссовки больше не спасти.</p>
+          <div class="result-rating">
+            <div id="result-stars" class="result-stars" aria-label="0 звезд">☆☆☆</div>
+            <span id="next-star">До 1 звезды: ещё 900 м</span>
+          </div>
           <div class="results">
             <div><strong id="final-score">0 м</strong><span>дистанция</span></div>
             <div><strong id="final-bones">0</strong><span>косточек</span></div>
             <div><strong id="best-score">0 м</strong><span>рекорд</span></div>
           </div>
           <div id="new-record" class="new-record">НОВЫЙ РЕКОРД!</div>
+          <div id="unlock-message" class="unlock-message"></div>
           <button id="restart-button" class="primary-button" type="button">ЕЩЁ РАЗ!</button>
           <p class="restart-hint">или нажми пробел</p>
           <button id="gameover-menu-button" class="text-button" type="button">Выбрать другой район</button>

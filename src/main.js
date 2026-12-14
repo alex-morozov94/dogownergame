@@ -32,6 +32,9 @@ const ui = {
   menuEyebrow: $('menu-eyebrow'),
   menuStory: $('menu-story'),
   menuSticker: $('menu-sticker'),
+  resultStars: $('result-stars'),
+  nextStar: $('next-star'),
+  unlockMessage: $('unlock-message'),
 };
 
 const LANES = [-2.25, 0, 2.25];
@@ -101,6 +104,8 @@ const LEVELS = {
     hemiSky: 0xd5e5ee, hemiGround: 0x526268, hemiPower: 1.7, sunColor: 0xc4d4e5, sunPower: 1.6,
   },
 };
+const LEVEL_ORDER = Object.keys(LEVELS);
+const STAR_THRESHOLDS = [900, 1900, 3000];
 const audio = new GameAudio();
 let renderer;
 
@@ -215,6 +220,7 @@ let runPhase = 0;
 let elapsed = 0;
 let dustRemaining = 0;
 let milestone = 0;
+let earnedStars = 0;
 let crashTimer = 0;
 let cameraShake = 0;
 let toastTimer = 0;
@@ -243,6 +249,46 @@ function readNumber(key) {
   }
 }
 
+function getStars(score) {
+  return STAR_THRESHOLDS.filter(threshold => score >= threshold).length;
+}
+
+function isLevelUnlocked(level) {
+  const index = LEVEL_ORDER.indexOf(level);
+  if (index === 0) return true;
+  if (index < 0) return false;
+  return readNumber(recordKey(LEVEL_ORDER[index - 1])) >= STAR_THRESHOLDS[0];
+}
+
+function starsMarkup(stars) {
+  return Array.from({ length: 3 }, (_, index) => `<span class="${index < stars ? 'earned' : ''}" aria-hidden="true">★</span>`).join('');
+}
+
+function refreshLevelChain() {
+  document.querySelectorAll('.level-option').forEach(button => {
+    const level = button.dataset.level;
+    const unlocked = isLevelUnlocked(level);
+    const levelBest = readNumber(recordKey(level));
+    const stars = getStars(levelBest);
+    const selected = level === selectedLevel;
+    const name = button.querySelector('strong').textContent;
+    button.disabled = !unlocked;
+    button.classList.toggle('locked', !unlocked);
+    button.classList.toggle('completed', stars > 0);
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    button.setAttribute('aria-label', unlocked ? `${name}: рекорд ${levelBest} м, звёзд ${stars}` : `${name}: закрыто, нужна 1 звезда на предыдущем уровне`);
+    button.querySelector('small').textContent = unlocked ? `Рекорд: ${levelBest} м` : '900 м у предыд.';
+    let rating = button.querySelector('.level-stars');
+    if (!rating) {
+      rating = document.createElement('span');
+      rating.className = 'level-stars';
+      button.appendChild(rating);
+    }
+    rating.innerHTML = starsMarkup(stars);
+  });
+}
+
 function saveBest() {
   try {
     localStorage.setItem(recordKey(selectedLevel), String(best));
@@ -252,7 +298,12 @@ function saveBest() {
 }
 
 function selectLevel(level) {
-  selectedLevel = LEVELS[level] ? level : 'summer';
+  const requested = LEVELS[level] ? level : 'summer';
+  if (!isLevelUnlocked(requested)) {
+    refreshLevelChain();
+    return;
+  }
+  selectedLevel = requested;
   const theme = LEVELS[selectedLevel];
   const winter = selectedLevel === 'winter';
   const night = selectedLevel === 'night';
@@ -281,12 +332,9 @@ function selectLevel(level) {
   document.querySelector('.enemy-list span:nth-child(2)').textContent = selectedLevel === 'tropics' ? 'ЗЛЫЕ КРАБЫ' : 'ЗЛЫЕ ПСЫ';
   const thirdEnemy = { wildwest: 'КОВБОИ', neon: 'ДИСКО-ТАНЦОРЫ', medieval: 'РЫЦАРИ', zombie: 'ЗОМБИ' }[selectedLevel] || 'БАБУЛЬКИ';
   document.querySelector('.enemy-list span:nth-child(3)').textContent = thirdEnemy;
-  document.querySelectorAll('.level-option').forEach(button => {
-    const selected = button.dataset.level === selectedLevel;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
   best = readNumber(recordKey(selectedLevel));
+  refreshLevelChain();
+  document.querySelector(`.level-option[data-level="${selectedLevel}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
 }
 
 function showScreen(screen) {
@@ -359,6 +407,7 @@ function startGame() {
   speed = START_SPEED;
   spawnRemaining = 19;
   milestone = 0;
+  earnedStars = 0;
   crashTimer = 0;
   cameraShake = 0;
   seenEnemies = new Set(['poop']);
@@ -373,6 +422,7 @@ function startGame() {
   ui.hud.classList.remove('hidden');
   ui.touch.classList.remove('hidden');
   ui.newRecord.classList.remove('show');
+  ui.unlockMessage.classList.remove('show');
   ui.speedLines.style.opacity = '0';
   showScreen(null);
   spawnObstacle('poop', 1, -32);
@@ -541,15 +591,26 @@ function crash(kind) {
   spawnBurst(new THREE.Vector3(hero.position.x, 0.8 + jumpHeight, PLAYER_Z), color, 15, 4.5);
 
   const result = Math.floor(distance);
+  const previousBest = best;
   const isRecord = result > best;
   if (isRecord) {
     best = result;
     saveBest();
   }
+  const runStars = getStars(result);
+  ui.resultStars.innerHTML = starsMarkup(runStars);
+  ui.resultStars.setAttribute('aria-label', `${runStars} звёзд за забег`);
+  const nextTarget = STAR_THRESHOLDS[runStars];
+  ui.nextStar.textContent = nextTarget ? `До следующей звезды: ещё ${nextTarget - result} м` : 'Максимальный рейтинг — 3 звезды!';
   ui.finalScore.textContent = `${result} м`;
   ui.finalBones.textContent = String(boneCount);
   ui.bestScore.textContent = `${Math.floor(best)} м`;
   ui.newRecord.classList.toggle('show', isRecord && result > 0);
+  const nextLevel = LEVEL_ORDER[LEVEL_ORDER.indexOf(selectedLevel) + 1];
+  const unlockedNew = previousBest < STAR_THRESHOLDS[0] && best >= STAR_THRESHOLDS[0] && nextLevel;
+  ui.unlockMessage.textContent = unlockedNew ? `ОТКРЫТ НОВЫЙ РАЙОН: ${LEVELS[nextLevel].short}` : '';
+  ui.unlockMessage.classList.toggle('show', Boolean(unlockedNew));
+  refreshLevelChain();
 
   const messages = {
     poop: ['ВОТ ЭТО ПОПАДАЛОВО', 'Прямо в делишки пёсика. Сам виноват.'],
@@ -793,6 +854,14 @@ function updateGame(delta) {
     milestone = currentMilestone;
     const cheers = ['100 метров чистых кроссовок!', 'Пёсик впечатлён!', 'Бабульки переходят на бег!', 'Легенда района!', 'Как какашки ни ложись!'];
     showToast(`${milestone * 100} м — ${cheers[(milestone - 1) % cheers.length].replace(/^\d+ метров чистых кроссовок!$/, 'Кроссовки всё ещё чистые!')}`, 2.4);
+    audio.milestone();
+  }
+
+  const currentStars = getStars(distance);
+  if (currentStars > earnedStars) {
+    earnedStars = currentStars;
+    const messages = ['', '1 ЗВЕЗДА! Следующий район откроется после забега', '2 ЗВЕЗДЫ! Ещё 1100 м до максимума', '3 ЗВЕЗДЫ! Легенда Попадалова!'];
+    showToast(messages[earnedStars], 2.8);
     audio.milestone();
   }
 
