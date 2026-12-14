@@ -318,7 +318,7 @@ h1 span {
 
 .level-select {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 9px;
   margin: 0 0 15px;
 }
@@ -360,6 +360,12 @@ h1 span {
 .level-option.night-option.selected {
   color: #f4f1ff;
   background: #45456f;
+  border-color: var(--ink);
+}
+
+.level-option.moscow-option.selected {
+  color: #fff8e9;
+  background: #a94f46;
   border-color: var(--ink);
 }
 
@@ -868,6 +874,25 @@ h1 span {
 
   .primary-button {
     min-height: 51px;
+  }
+}
+
+@media (max-width: 360px) {
+  .level-select {
+    gap: 6px;
+  }
+
+  .level-option {
+    padding-right: 2px;
+    padding-left: 2px;
+  }
+
+  .level-option strong {
+    font-size: 9px;
+  }
+
+  .level-option small {
+    font-size: 7px;
   }
 }
 

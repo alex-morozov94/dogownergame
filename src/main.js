@@ -37,6 +37,32 @@ const PLAYER_Z = 3;
 const START_SPEED = 14;
 const MAX_SPEED = 30;
 const ACCELERATION = 0.028;
+const LEVELS = {
+  summer: {
+    short: '', eyebrow: 'БЕЗОТВЕТСТВЕННЫЙ 3D-РАННЕР',
+    story: 'Ты не убрал за своим пёсиком — теперь убегай от последствий по всему району!',
+    sticker: 'НЕ НАСТУПИ!', sky: 0x9edee7, fog: 0x9edee7, near: 48, far: 126,
+    hemiSky: 0xe9ffff, hemiGround: 0x6f8c56, hemiPower: 2.15, sunColor: 0xfff2d3, sunPower: 3.1,
+  },
+  winter: {
+    short: 'ЗИМА', eyebrow: 'ЗИМНИЙ 3D-РАННЕР',
+    story: 'Всё тот же пёсик, но теперь сюрпризы спрятаны под снегом. На льду заносит — перестраивайся заранее!',
+    sticker: 'НЕ ПОСКОЛЬЗНИСЬ!', sky: 0xb7cfdf, fog: 0xb7cfdf, near: 42, far: 118,
+    hemiSky: 0xeaf6ff, hemiGround: 0x8b9ca8, hemiPower: 2.15, sunColor: 0xeaf2ff, sunPower: 2.65,
+  },
+  night: {
+    short: 'НОЧЬ', eyebrow: 'НОЧНОЙ 3D-РАННЕР',
+    story: 'Фонарик у хозяина, светящийся ошейник у пёсика. Злые бабульки не спят даже ночью!',
+    sticker: 'СВЕТИ ВПЕРЁД!', sky: 0x111a31, fog: 0x18243a, near: 36, far: 108,
+    hemiSky: 0x7187bd, hemiGround: 0x192a31, hemiPower: 0.85, sunColor: 0x9ebcff, sunPower: 1.05,
+  },
+  moscow: {
+    short: 'МОСКВА', eyebrow: 'МОСКОВСКИЙ 3D-РАННЕР',
+    story: 'Кремль, брусчатка и очень дорогие противники: псы в пальто, бабульки в шубах и жемчугах!',
+    sticker: 'ДОРОГО-БОГАТО!', sky: 0xd9ad98, fog: 0xd9ad98, near: 46, far: 124,
+    hemiSky: 0xffe4ce, hemiGround: 0x725c59, hemiPower: 1.9, sunColor: 0xffc38a, sunPower: 2.7,
+  },
+};
 const audio = new GameAudio();
 let renderer;
 
@@ -158,6 +184,7 @@ let seenEnemies = new Set();
 function recordKey(level) {
   if (level === 'winter') return 'popadalovo-best-winter';
   if (level === 'night') return 'popadalovo-best-night';
+  if (level === 'moscow') return 'popadalovo-best-moscow';
   return 'popadalovo-best';
 }
 
@@ -179,7 +206,8 @@ function saveBest() {
 }
 
 function selectLevel(level) {
-  selectedLevel = ['summer', 'winter', 'night'].includes(level) ? level : 'summer';
+  selectedLevel = LEVELS[level] ? level : 'summer';
+  const theme = LEVELS[selectedLevel];
   const winter = selectedLevel === 'winter';
   const night = selectedLevel === 'night';
   world.setLevel(selectedLevel);
@@ -187,25 +215,21 @@ function selectLevel(level) {
   snowfall.setVisible(winter);
   nightAtmosphere.setVisible(night);
   for (const object of nightGear) object.visible = night;
-  scene.background.setHex(night ? 0x111a31 : winter ? 0xb7cfdf : 0x9edee7);
-  scene.fog.color.setHex(night ? 0x18243a : winter ? 0xb7cfdf : 0x9edee7);
-  scene.fog.near = night ? 36 : winter ? 42 : 48;
-  scene.fog.far = night ? 108 : winter ? 118 : 126;
-  hemisphere.color.setHex(night ? 0x7187bd : winter ? 0xeaf6ff : 0xe9ffff);
-  hemisphere.groundColor.setHex(night ? 0x192a31 : winter ? 0x8b9ca8 : 0x6f8c56);
-  hemisphere.intensity = night ? 0.85 : 2.15;
-  sun.color.setHex(night ? 0x9ebcff : winter ? 0xeaf2ff : 0xfff2d3);
-  sun.intensity = night ? 1.05 : winter ? 2.65 : 3.1;
+  scene.background.setHex(theme.sky);
+  scene.fog.color.setHex(theme.fog);
+  scene.fog.near = theme.near;
+  scene.fog.far = theme.far;
+  hemisphere.color.setHex(theme.hemiSky);
+  hemisphere.groundColor.setHex(theme.hemiGround);
+  hemisphere.intensity = theme.hemiPower;
+  sun.color.setHex(theme.sunColor);
+  sun.intensity = theme.sunPower;
   renderer.toneMappingExposure = night ? 1 : 1.08;
   ui.game.dataset.level = selectedLevel;
-  ui.hudBrand.textContent = night ? 'ПОПАДАЛОВО / НОЧЬ' : winter ? 'ПОПАДАЛОВО / ЗИМА' : 'ПОПАДАЛОВО';
-  ui.menuEyebrow.textContent = night ? 'НОЧНОЙ 3D-РАННЕР' : winter ? 'ЗИМНИЙ 3D-РАННЕР' : 'БЕЗОТВЕТСТВЕННЫЙ 3D-РАННЕР';
-  ui.menuStory.textContent = night
-    ? 'Фонарик у хозяина, светящийся ошейник у пёсика. Злые бабульки не спят даже ночью!'
-    : winter
-      ? 'Всё тот же пёсик, но теперь сюрпризы спрятаны под снегом. На льду заносит — перестраивайся заранее!'
-      : 'Ты не убрал за своим пёсиком — теперь убегай от последствий по всему району!';
-  ui.menuSticker.textContent = night ? 'СВЕТИ ВПЕРЁД!' : winter ? 'НЕ ПОСКОЛЬЗНИСЬ!' : 'НЕ НАСТУПИ!';
+  ui.hudBrand.textContent = `ПОПАДАЛОВО${theme.short ? ` / ${theme.short}` : ''}`;
+  ui.menuEyebrow.textContent = theme.eyebrow;
+  ui.menuStory.textContent = theme.story;
+  ui.menuSticker.textContent = theme.sticker;
   document.querySelectorAll('.level-option').forEach(button => {
     const selected = button.dataset.level === selectedLevel;
     button.classList.toggle('selected', selected);
@@ -306,7 +330,7 @@ function startGame() {
   spawnBone(0, -22, 0.75);
   const touch = window.matchMedia('(pointer: coarse)').matches;
   const instructions = touch ? 'Свайпы или кнопки. Вверх — прыжок!' : 'A / D — в стороны, пробел — прыжок';
-  const levelHint = selectedLevel === 'winter' ? 'Зимой заносит! ' : selectedLevel === 'night' ? 'Фонарик включён! ' : '';
+  const levelHint = selectedLevel === 'winter' ? 'Зимой заносит! ' : selectedLevel === 'night' ? 'Фонарик включён! ' : selectedLevel === 'moscow' ? 'Дорогие противники не ждут! ' : '';
   showToast(`${levelHint}${instructions}`, 3.2);
 }
 
@@ -356,7 +380,8 @@ function randomEnemy() {
 }
 
 function spawnObstacle(kind, lane, z) {
-  const group = kind === 'poop' ? createPoop() : kind === 'dog' ? createDog({ enemy: true }) : createGranny();
+  const luxury = selectedLevel === 'moscow';
+  const group = kind === 'poop' ? createPoop() : kind === 'dog' ? createDog({ enemy: true, luxury }) : createGranny({ luxury });
   group.position.set(LANES[lane], 0, z);
   if (kind === 'dog') group.scale.setScalar(1.03);
   scene.add(group);
